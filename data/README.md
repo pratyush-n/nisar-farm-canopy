@@ -1,6 +1,6 @@
 # Data folder (Google Drive)
 
-Download the whole folder from [Google Drive](https://drive.google.com/drive/folders/1p6tDnEvQPV2bplgViMHzNerJ0fxSJN2v?usp=sharing) into `data/` of the repository, then run `bash data/restore.sh`. Everything is NumPy (`.npz`, `.npy`), GeoTIFF or JSON.
+Request access to the [Google Drive folder](https://drive.google.com/drive/folders/1p6tDnEvQPV2bplgViMHzNerJ0fxSJN2v?usp=sharing) (the owner approves each request), then download it into `data/` of the repository, then run `bash data/restore.sh`. Everything is NumPy (`.npz`, `.npy`), GeoTIFF or JSON.
 
 ## Coordinates
 
