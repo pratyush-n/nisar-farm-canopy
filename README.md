@@ -4,7 +4,7 @@ Maps of **tree height, above-ground biomass and canopy structure** for a farm ne
 
 Every accuracy number below was measured on **areas the model never saw while learning** (hidden 4 km blocks with a 500 m gap). It was scored against NASA's GEDI laser.
 
-> **Data and results download (1.5 GB):** Google Drive link coming soon. See [`data/README.md`](data/README.md) for what is inside.
+> **Data and results download (1.5 GB):** [Google Drive folder](https://drive.google.com/drive/folders/1p6tDnEvQPV2bplgViMHzNerJ0fxSJN2v?usp=sharing). Download the `data` folder into the repository, then run `bash data/restore.sh`. See [`data/README.md`](data/README.md) for what is inside.
 
 ---
 
