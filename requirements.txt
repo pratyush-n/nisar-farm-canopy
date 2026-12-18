@@ -1,0 +1,13 @@
+# Local use: website, farm analysis, ICESat-2 and Planet tests
+numpy>=2.0
+scipy>=1.13
+h5py>=3.10
+requests>=2.31
+pillow>=10.0
+rasterio>=1.4
+pyproj>=3.6
+lightgbm>=4.3
+pyarrow>=15
+# Browser check of the website (then: python -m playwright install chromium)
+playwright>=1.45
+# The big training runs (canopy/colab) also use numba, pandas and torch, which Colab already has.

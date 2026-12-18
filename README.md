@@ -1,0 +1,174 @@
+# Farm canopy explorer: tree height, biomass and wood structure from NISAR, GEDI and open satellite data
+
+Maps of **tree height, above-ground biomass and canopy structure** for a farm near Bidadi, Karnataka (India), and for a 56 × 56 km area around it. The maps come with a local website that shows them next to NISAR L-band radar and a 0.5 m photo.
+
+Every accuracy number below was measured on **areas the model never saw while learning** (hidden 4 km blocks with a 500 m gap). It was scored against NASA's GEDI laser.
+
+> **Data and results download (1.5 GB):** Google Drive link coming soon. See [`data/README.md`](data/README.md) for what is inside.
+
+---
+
+## Results
+
+### Tree height (top of the canopy in a 25 m patch, GEDI RH98)
+
+| Area averaged | Typical error (RMSE) | Differences explained (R²) | About how accurate |
+|---|---|---|---|
+| One 25 m patch | **2.69 m** | **0.68** | ~76% |
+| 250 m block | 1.21 m | 0.85 | ~85% |
+| 1 km block | 0.61 m | 0.91 | ~92% |
+
+"About how accurate" is 100% minus the average error as a share of the average height (7.9 m).
+
+The same hidden laser shots (about 21,000 recent ones) were used to score other methods:
+
+| Method | Typical height error |
+|---|---|
+| **This project** | **2.69 m** |
+| NISAR radar alone (+ year) | 3.35 m |
+| Meta / WRI global canopy height v2, refitted here | 3.57 m |
+| Meta / WRI global canopy height v2, as published | 4.20 m |
+| Always guessing the average | 4.76 m |
+| GLAD global forest height 2019 | 5.95 m |
+| RVoG radar model (the classic interferometry method), calibrated | 12.2 m |
+
+The GEDI laser is itself noisy: two shots at almost the same spot differ by about 2.3–2.8 m. So the best R² any method could reach for a single 25 m patch here is about 0.66–0.77.
+
+### Biomass (dry weight above ground, GEDI L4A)
+
+| Area averaged | Typical error | R² | About how accurate |
+|---|---|---|---|
+| One 25 m patch | **9.9 t/ha** | **0.57** | ~63% |
+| 250 m block | 3.3 t/ha | 0.74 | ~78% |
+| 1 km block | 1.95 t/ha | 0.75 | ~87% |
+
+### Wood structure (GEDI L2B and L4C), one 25 m patch
+
+| What | R² on hidden areas |
+|---|---|
+| Structural complexity index (WSCI) | 0.70 |
+| Canopy layering (foliage height diversity) | 0.53 |
+| Canopy cover | 0.52 |
+| Leaf and wood area (PAI) | 0.42 |
+| Leaf area in 5 m layers: 0–5 / 5–10 / 10–15 / 15–20 / 20+ m | 0.31 / 0.36 / 0.45 / 0.55 / 0.43 |
+
+### Tried, tested fairly, and left out
+
+| Extra data | Height error | Biomass error | Verdict |
+|---|---|---|---|
+| None (final model) | 2.691 m | 9.90 t/ha | |
+| Planet monthly mosaics (4.8 m colour, 8 months) | 2.688 m | 9.86 t/ha | Too small to matter |
+| ICESat-2 ATL08 heights within 40–250 m | 2.705 m | 9.93 t/ha | No gain |
+| Planet + ICESat-2 | 2.688 m | 9.87 t/ha | Too small to matter |
+
+Each extra was compared against a control refitted the same way without it. Details are in `data/scores/`.
+
+---
+
+## What made the difference
+
+1. **A big laser dataset.** 1.7 million good GEDI shots over 196 × 168 km (2019–2026), not only the 160,000 inside the test square.
+2. **Sharper inputs.** Meta's 1 m canopy-height map as circles around each laser footprint, PALSAR-2 mosaics, Google's AlphaEarth embeddings, Copernicus DEM, Sentinel-2 seasons and NISAR GCOV and coherence.
+3. **Fixing GEDI's position errors.** Each orbit was slid over the 1 m height map to find where the laser really pointed (typically 8 m off). This was done piece by piece along each orbit, and a shot's position never uses its own hidden group.
+4. **Teachers.** Separate models learned height, biomass, RH50, cover, PAI, layering and five leaf layers only from shots outside the test square. Their opinions are inputs to the final models.
+5. **Biomass for every shot.** NASA's own rule from echo shape (RH metrics) to biomass was learned where both are known (within 0.23 t/ha of NASA's values). That gives biomass labels for all 1.7 million shots.
+6. **Straightening.** A line fitted on the other groups removes part of the pull towards the middle: tall trees reading short and bare ground reading tall.
+
+Remaining known bias: trees over 15 m read about 2.8 m too short, and ground with almost no trees reads about 1.5 m too tall.
+
+---
+
+## The website
+
+`website.py` serves `explorer/` on http://localhost:8642, on your own computer only.
+
+- **Explore:** NISAR HH/HV radar, canopy share, 12-day stability, four-polarisation colour view, greenness, the 0.5 m photo, tree height, biomass, cover, leaf area, layering, structural complexity, and the photo with every detected tree circled. You can show two maps side by side or overlaid, zoom, and click a spot or draw a plot.
+- **Height & biomass:** for any spot or plot you get:
+  - height and biomass with an 80% "likely" range;
+  - total tonnes and carbon;
+  - where the leaves sit by height, cover, leaf area, layering and complexity;
+  - a tree-by-tree count with heights and a minimum weight;
+  - a palm calculator using the CPCRI coconut trunk formula.
+- **My trees:** log affected and healthy trees from GPS photos, and test whether the radar tells them apart.
+
+The 0.5 m photo is not in this repository, because Esri's terms do not allow sharing it again. Run `python fetch_vhr.py` to fetch your own copy.
+
+---
+
+## Quick start
+
+```bash
+git clone <this repo> && cd <repo>
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env && chmod 600 .env          # add your free NASA Earthdata login
+# download the data folder from Google Drive into ./data (see data/README.md), then:
+bash data/restore.sh                              # links the files to where the code expects them
+python fetch_vhr.py                               # optional: the 0.5 m photo
+python website.py                                 # opens http://localhost:8642
+```
+
+`explorer/` already holds the packed maps (`canopy.js`, `data.js`). The website works with only the repository; the data folder is needed to rerun the analysis.
+
+---
+
+## Code map
+
+| Path | What it does |
+|---|---|
+| `fetch_farm_full.py`, `crop_nisar.py`, `crop_nisar_gcov10m.py` | Find and download NISAR L2 GCOV (and other) products over the farm and crop them |
+| `fetch_photos.py`, `fetch_vhr.py` | Sentinel-2 seasons and the 0.5 m photo for the website |
+| `analyze_farm.py`, `point_report.py` | Radar history and report for one point |
+| `build_explorer.py` | Pack radar, photos and rain into `explorer/data.js` |
+| `export_canopy.py` | Pack height, biomass, structure and trees into `explorer/canopy.js` |
+| `crowns.py`, `palms.py` | Single tree crowns from the 1 m height map and the photo; palm or broad-leaf test |
+| `canopy/net.py` | NASA search, login, and reading HDF5 files by byte ranges (no full downloads) |
+| `canopy/fetch_radar.py` … `canopy/learn.py`, `canopy/physics.py`, `canopy/network.py` | First version: 56 km square, radar physics (RVoG), trees and a small CNN |
+| `canopy/big.py` | The big dataset: GEDI L2A/L2B/L4A/L4C over 196 × 168 km, the 1 m CHM, AlphaEarth, PALSAR-2, position fix, features |
+| `canopy/learn2.py` | Biomass rule, teachers, final models per hidden group (plans: base, sharp, moved, teacher, friends) |
+| `canopy/maps2.py`, `canopy/final2.py` | Maps from the models; scores, likely ranges and straightening |
+| `canopy/net2.py` | A two-eye network (1 m and 10 m) with a learned footprint. Written, not yet trained |
+| `canopy/planet.py`, `canopy/icesat.py` | The Planet and ICESat-2 tests |
+| `canopy/colab/` | Helper scripts to run everything on Google Colab (CLI) |
+| `tests/height_page.py` | Browser check of the website |
+
+## Rebuilding the models
+
+The trained LightGBM models were made on a temporary Colab machine and are **not** in the data folder; only their maps and hidden-test predictions are. To make them again (about 1.5–3 hours on a high-memory Colab CPU, with a NASA Earthdata login):
+
+1. Inputs, on Colab: `canopy/colab/prepare_all.sh`, then `big.py laser`, `chm`, `aef`, `palsar`.
+   - Alternatively, unpack `data/inputs/pack.tar` with `canopy/colab/unpack.py` for the radar and Sentinel-2 stack of the test square.
+2. Features and models: `canopy/colab/full.sh`. It runs `big.py local`, `big.py features moved`, `learn2.py bridge`, `formula`, the teachers and the final models.
+3. Maps: `canopy/colab/maps.sh`. Then, locally, `canopy/final2.py` and `export_canopy.py`.
+
+Each step writes a `RESULT` line with its hidden-test score, so a rebuild can be checked against the numbers above.
+
+## Limits
+
+- Height is the top of the tallest trees in a 25 m patch, not an average tree.
+- Do not trust it over towns. City laser shots were left out of learning.
+- Biomass follows NASA GEDI formulas made for ordinary trees. **Coconut palms are built differently**, so palm plots can be off in ways these tests cannot show. Measuring your own palms is better.
+- The tree-by-tree count joins touching crowns in dense groves, so its weights are a minimum.
+- Telling palms from broad-leaf trees by photo texture was only 66% right, so the website asks the user instead of guessing.
+- Radar cannot see holes or cracks inside a trunk.
+
+## Data sources and credits
+
+| Source | Licence |
+|---|---|
+| NASA GEDI L2A, L2B, L4A, L4C; ICESat-2 ATL08; NISAR (NASA/ISRO), via NASA Earthdata | NASA data, free to use |
+| Copernicus Sentinel-2 and Copernicus DEM | ESA / Copernicus |
+| Meta & WRI global canopy height v2 | CC BY 4.0 |
+| Google AlphaEarth Foundations satellite embeddings | CC BY 4.0 |
+| JAXA ALOS-2 PALSAR-2 global mosaics | JAXA |
+| GLAD forest height 2019 (comparison only) | UMD GLAD |
+| Esri World Imagery 0.5 m photo | Fetched by the user, not shared here |
+| Planet monthly basemaps | Used only for a test; not shared here |
+
+Formulas:
+- Jucker et al. 2017, *Global Change Biology* 23:177–190 (biomass from tree height and crown width). Checked against the `itcSegment` R package.
+- CPCRI coconut trunk formula, stem dry weight = 41.14142 × length × girth². As used in *Indian J. Hort.* 74(1):1–5 (2017) and 83(2):217–224 (2026).
+
+## Licence
+
+Code: MIT (see `LICENSE`). Data in the Google Drive folder keeps the licence of its source (see above).

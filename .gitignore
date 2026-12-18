@@ -1,0 +1,28 @@
+# secrets: never commit
+.env
+*.env
+login.env
+jar.bin
+*jar.bin
+
+# local environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# large data: shared through Google Drive instead (see data/README.md)
+data/*
+!data/README.md
+!data/restore.sh
+nisar_output/
+canopy/results/
+canopy/handoff/*.tar
+canopy/handoff/piece_*
+canopy/handoff/pack.sha
+canopy/icesat/
+canopy/fine/
+canopy/big/
+
+# imagery whose licence does not allow sharing it again
+canopy/planet/
+explorer/vhr.jpg
