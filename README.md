@@ -88,7 +88,7 @@ Remaining known bias: trees over 15 m read about 2.6 m too short, and ground wit
   - height and biomass with an 80% "likely" range;
   - total tonnes and carbon;
   - where the leaves sit by height, cover, leaf area, layering and complexity;
-  - a tree-by-tree count with heights and a minimum weight;
+  - a tree-by-tree count (mature + young breakdown, heights, minimum weight, and one-click GPS CSV download for any spot or drawn plot);
   - a palm calculator using the CPCRI coconut trunk formula.
 - **My trees:** log affected and healthy trees from GPS photos, and test whether the radar tells them apart.
 

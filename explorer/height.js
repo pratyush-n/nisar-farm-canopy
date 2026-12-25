@@ -37,26 +37,40 @@ const trees = () => treeList ||= (() => { const q = C && C.trees; if (!q) return
 if (C && C.trees) EXTRA_LAYERS.trees = { name: "Photo with each tree circled", short: "trees photo", image: 1, trees: 1, ends: ["Yellow: height known", "Blue: young or newly planted, seen only on the photo"] };
 window.drawTrees = (g, X, Y, k) => { g.lineWidth = k > 3 ? 2 : 1.25; for (const t of trees()) { g.strokeStyle = t.young ? "#5fe0ff" : "#ffd21f"; g.beginPath(); g.arc(X(t.x), Y(t.y), Math.max(1.5, t.d / 2 * k), 0, 7); g.stroke(); } };
 window.treeAt = (x, y) => { let best = null, far = 1; for (const t of trees()) { const q = Math.hypot(t.x - x, t.y - y) / Math.max(1.5, t.d / 2); if (q < far) { far = q; best = t; } } return best; };
-const treesIn = s => trees().filter(t => s.pts ? inPoly(t.x, t.y, s.pts) : Math.hypot(t.x - s.x, t.y - s.y) < 12.5);
+const spotRad = () => S.patch * 2.5;
+const treesIn = s => trees().filter(t => s.pts ? inPoly(t.x, t.y, s.pts) : Math.hypot(t.x - s.x, t.y - s.y) < spotRad());
 /* Dry weight above the ground, kg. Palm: CPCRI trunk formula, trunk taken as 3 m shorter than the top of the leaves. Others: Jucker 2017, from height and crown width. */
 const palmKg = (trunk, girth) => 41.14142 * trunk * girth * girth, otherKg = t => .016 * (t.h * t.d) ** 2.013 * Math.exp(.204 ** 2 / 2);
 const kgOf = (t, kind, girth) => kind === "palm" ? palmKg(Math.max(.5, t.h - 3), girth) : otherKg(t);
 let treeKind = "palm", treeGirth = .8;
 function treePart(s) {
-  const list = treesIn(s), area = s.pts ? study(s).cells.length * 25 / 1e4 : Math.PI * 12.5 ** 2 / 1e4; if (!trees().length) return "";
+  const list = treesIn(s), area = s.pts ? study(s).cells.length * 25 / 1e4 : Math.PI * spotRad() ** 2 / 1e4; if (!trees().length) return "";
   if (!list.length) return `<h3 style="margin-top:34px">Tree by tree</h3><p>No single tree was found here. Draw a plot around your trees on the map.</p>`;
   const old = list.filter(t => !t.young), young = list.length - old.length, steps = [[0, 4], [4, 8], [8, 12], [12, 16], [16, 99]], n = steps.map(([a, b]) => list.filter(t => t.h >= a && t.h < b).length), top = Math.max(...n) || 1, kg = list.reduce((a, t) => a + kgOf(t, treeKind, treeGirth), 0), hs = old.map(t => t.h);
-  return `<h3 style="margin-top:34px">Tree by tree</h3><div class="grid2" style="margin-top:12px"><div><div class="big">${list.length} trees seen</div><p>${old.length ? `Middle height ${median(hs).toFixed(0)} m, middle crown width ${median(old.map(t => t.d)).toFixed(1)} m. ` : ""}${(list.length / area / ACRE).toFixed(0)} trees per acre.${young ? ` Includes ${young} young tree${young === 1 ? "" : "s"} seen only on the photo.` : ""}</p>
+  return `<h3 style="margin-top:34px">Tree by tree</h3><div class="grid2" style="margin-top:12px"><div><div class="big">${list.length.toLocaleString("en-IN")} trees seen</div><p>${old.length ? `<b>${old.length.toLocaleString("en-IN")} mature</b> (middle height ${median(hs).toFixed(0)} m, crown ${median(old.map(t => t.d)).toFixed(1)} m)` : ""}${old.length && young ? " · " : ""}${young ? `<b>${young.toLocaleString("en-IN")} young</b> (seen on photo only)` : ""}. ${(list.length / area / ACRE).toFixed(0)} trees per acre.</p>
 <div style="margin-top:12px">${steps.map(([a, b], i) => `<div class="strip" style="grid-template-columns:110px minmax(0,1fr) 40px"><span>${b > 50 ? `Over ${a} m` : `${a} to ${b} m`}</span><span style="height:18px"><b style="display:block;height:100%;width:${n[i] / top * 100}%;background:var(--soil);border-radius:0 4px 4px 0"></b></span><span>${n[i]}</span></div>`).join("")}</div></div>
 <div><div class="form"><label>What are these trees?<select id="tkind"><option value="palm">Coconut palms</option><option value="other">Mango or other trees</option></select></label><label id="tgirthbox">Palm trunk girth (m)<input id="tgirth" type="number" min="0.3" max="2" step="0.05" value="${treeGirth}" inputmode="decimal"></label></div>
-<div class="big" style="margin-top:18px">At least ${(kg / 1000).toFixed(kg < 1e4 ? 1 : 0)} tonnes</div><p>Adding up the ${list.length} trees one by one: ${(kg / 1000 / area).toFixed(0)} tonnes per hectare. Where crowns touch, several trees get counted as one, so the real number is higher. In open rows it is close.</p><p class="note">You know your trees better than the photo does: software could not reliably tell palms from other trees here, so please choose above.</p></div></div>
-<p><a href="#explore" id="tshow" style="color:inherit">See these trees circled on the photo</a></p>`;
+<div class="big" style="margin-top:18px">At least ${(kg / 1000).toFixed(kg < 1e4 ? 1 : 0)} tonnes</div><p>Adding up the ${list.length.toLocaleString("en-IN")} trees one by one: ${(kg / 1000 / area).toFixed(0)} tonnes per hectare. Where crowns touch, several trees get counted as one, so the real number is higher. In open rows it is close.</p><p class="note">You know your trees better than the photo does: software could not reliably tell palms from other trees here, so please choose above.</p></div></div>
+<div class="chips" style="margin-top:16px"><a href="#explore" id="tshow" style="display:inline-flex;align-items:center;padding:8px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;font-weight:500">See these trees circled on the photo</a><button type="button" id="tcsv">Download these ${list.length.toLocaleString("en-IN")} trees (CSV)</button></div>`;
+}
+function plotTreesCsv(s) {
+  const list = treesIn(s);
+  return "latitude,longitude,height_m,crown_diameter_m,status,est_biomass_kg\n" + list.map(t => {
+    const [la, lo] = toLL(t.x, t.y);
+    return [la.toFixed(6), lo.toFixed(6), t.young ? "" : t.h.toFixed(1), t.d.toFixed(1), t.young ? "young_photo_only" : "mature", kgOf(t, treeKind, treeGirth).toFixed(0)].join(",");
+  }).join("\n");
 }
 function wireTrees(s) {
   if (!$("tkind")) return;
   $("tkind").value = treeKind; $("tgirthbox").hidden = treeKind !== "palm";
   $("tkind").onchange = e => { treeKind = e.target.value; biomassPage(); }; $("tgirth").onchange = e => { const v = +e.target.value; if (v >= .3 && v <= 2) treeGirth = v; biomassPage(); };
   $("tshow").onclick = () => { S.layer = "trees"; $("layer").value = "trees"; };
+  $("tcsv").onclick = () => {
+    const data = plotTreesCsv(s);
+    const u = URL.createObjectURL(new Blob([data], { type: "text/csv;charset=utf-8" }));
+    Object.assign(document.createElement("a"), { href: u, download: "plot-trees.csv" }).click();
+    setTimeout(() => URL.revokeObjectURL(u), 1000);
+  };
 }
 /* Where the truth fell in 80% of hidden tests, for an estimate of this size. */
 function likely(kind, v) {
@@ -70,7 +84,7 @@ function canopyOf(s) {
   return out;
 }
 const rng = (r, d = 0) => `${r[0].toFixed(d)} to ${r[1].toFixed(d)}`;
-const canopyLine = s => { if (!C) return ""; const q = canopyOf(s); return `<p style="margin-top:16px"><b>Trees about ${q.height.v.toFixed(0)} m tall</b> (likely ${rng(q.height.range)}), holding about <b>${q.biomass.v.toFixed(0)} tonnes per hectare</b> (likely ${rng(q.biomass.range)}). <a href="#biomass" style="color:inherit">See how this is worked out</a></p>`; };
+const canopyLine = s => { if (!C) return ""; const q = canopyOf(s), tc = trees().length ? treesIn(s).length : 0; return `<p style="margin-top:16px"><b>Trees about ${q.height.v.toFixed(0)} m tall</b> (likely ${rng(q.height.range)}), holding about <b>${q.biomass.v.toFixed(0)} tonnes per hectare</b> (likely ${rng(q.biomass.range)})${tc ? `, with <b>${tc.toLocaleString("en-IN")} individual tree${tc === 1 ? "" : "s"}</b> detected` : ""}. <a href="#biomass" style="color:inherit">See how this is worked out</a></p>`; };
 
 function biomassPage() {
   const el = $("biomass"); if (!C) { el.innerHTML = `<section class="band"><div class="wrap"><h2>No height data yet</h2><p>Run <code>export_canopy.py</code>, then reload.</p></div></section>`; return; }

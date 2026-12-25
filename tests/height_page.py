@@ -68,6 +68,7 @@ with sync_playwright() as p:
     g.wait_for_timeout(150)
     print("hover:", g.inner_text("#read"))
     print("spot:", [l for l in g.inner_text("#verdict").split("\n") if "tall" in l])
+    assert "individual tree" in g.inner_text("#verdict")
     g.screenshot(path=out + "_map.png")
 
     # Overlay fade label must match active layer (not "radar")
@@ -109,10 +110,14 @@ with sync_playwright() as p:
 
     g.goto(U + "/#biomass")
     g.wait_for_timeout(300)
-    n = g.evaluate("[treesIn(S.spots[0]).length, treesIn(S.spots[0]).reduce((a,t)=>a+kgOf(t,'palm',.8),0)/1000]")
+    n = g.evaluate("[treesIn(S.spots[0]).length, treesIn(S.spots[0]).reduce((a,t)=>a+kgOf(t,'palm',.8),0)/1000, trees().length]")
     txt = g.inner_text("#bnow")
-    assert f"{n[0]} trees seen" in txt
-    print("trees in plot", n, [l for l in txt.split("\n") if "At least" in l])
+    assert n[2] > 6000, f"expected upgraded tree count > 6000, got {n[2]}"
+    assert f"{n[0]} trees seen" in txt or f"{n[0]:,} trees seen" in txt
+    assert not g.is_hidden("#tcsv") and not g.is_disabled("#tcsv")
+    csv_lines = g.evaluate("plotTreesCsv(S.spots[0]).trim().split('\\n')")
+    assert len(csv_lines) == n[0] + 1 and csv_lines[0].startswith("latitude,longitude,")
+    print("trees in plot", n[:2], "total in box", n[2], [l for l in txt.split("\n") if "At least" in l])
     g.screenshot(path=out + "_trees.png", full_page=True)
 
     g.select_option("#tkind", "other")

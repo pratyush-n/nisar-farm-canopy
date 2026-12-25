@@ -66,7 +66,7 @@ print(np.sqrt(np.mean((g["guess"][k] - g["truth"][k]) ** 2)))   # v2 baseline: 2
 
 | File | What it is |
 |---|---|
-| `crowns.npz` | 3,592 single trees in the farm box: `x`, `y` in metres from the farm point, `height` (m), `area` (m², crown), and `young` (seen only on the photo; height unknown) |
+| `crowns.npz` | 7,233 single trees in the 1 × 1 km farm box (4,279 mature from 1 m CHM + 0.5 m photo; 2,954 young from the 0.5 m photo): `x`, `y` in metres from the farm point, `height` (m), `area` (m², crown), and `young` (height unknown) |
 | `palms.npz` | Palm-likeness 0–250 on the 0.5 m grid (only 66% right; for reference only) |
 | `farm_chm.npz` | Meta CHM v2 heights on a 0.5 m grid over the farm box (2080 × 2080, 1040 m) |
 
