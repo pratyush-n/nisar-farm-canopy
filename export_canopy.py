@@ -33,6 +33,7 @@ def picture(a, top, name):
 z = np.load(GOT / "final_maps.npz")
 scores = json.loads((GOT / "final_scores.json").read_text())
 rivals = json.loads((GOT / "rivals.json").read_text())
+physics = json.loads((GOT / "physics.json").read_text())
 
 
 def error(truth, guess):
@@ -52,11 +53,11 @@ def tables():
                    ["Meta's world map as published", rivals["meta_v2_p98"]["rmse"], 0],
                    ["Always guessing the average", error(th, th.mean()), 0],
                    ["GLAD world map (2019)", rivals["glad"]["rmse"], 0],
-                   ["The method you sent, our version here", 12.23, 0]],
+                   ["RVoG radar model, calibrated here", physics["scores"]["scaled_single_pair"]["rmse"], 0]],
         "biomass": [["This page", scores["biomass mix"]["rmse"], 1], ["Photos and terrain only", error(tb, b["Sentinel-2 + terrain"][kb]), 0],
                     ["NISAR radar only", error(tb, b["NISAR"][kb]), 0], ["Always guessing the average", error(tb, tb.mean()), 0]],
         "lead": f"Every bar was scored on the same recent laser shots, about {round(kh.sum(), -2):,.0f} for height and {round(kb.sum(), -2):,.0f} for biomass, in areas hidden while the method was learning. Shorter is better.",
-        "note": "Part of every bar is the laser itself: two shots at almost the same place differ by a typical 2.3 to 2.8 m. The method you sent needs the two radar passes to be far apart. NISAR repeats almost the same path, at most about 110 m apart, so height hardly shows that way. Its authors report 6.8 m on their own forest, which is a different place with different trees. Adding NISAR to photos, terrain and Google's yearly satellite summary cut the height error from 3.17 to 3.08 m in a like-for-like test.",
+        "note": "Part of every bar is the laser itself: two shots at almost the same place differ by a typical 2.3 to 2.8 m. The classic RVoG interferometry method needs the two radar passes to be far apart. NISAR repeats almost the same path, at most about 110 m apart, so height hardly shows that way. Adding NISAR to photos, terrain and Google's yearly satellite summary cut the height error from 3.17 to 3.08 m in a like-for-like test.",
         "shots": "1.7 million",
         "limits": ["Height means the top of the tallest trees in a 25 m patch, not the average palm.",
                    f"Trees over 15 m read about {tall:.1f} m too short, and ground with almost no trees reads about {low:.1f} m too tall.",
@@ -82,8 +83,8 @@ if (GOT / "wood_maps.npz").exists():
     names = ["cover", "pai", "fhd_normal", *[f"leaf{i}" for i in range(5)]]
     names += [k for k in ("wsci",) if k in told]
     data["wood"] = {k: b64(np.maximum(m["farm_" + k], 0), 1000) for k in names}
-    data["woodScores"] = {k: told[k] for k in names}
-(OUT / "canopy.js").write_text("window.CANOPY=" + json.dumps(data, separators=(",", ":")) + ";\n")
+    data["woodScores"] = {k: {a: v for a, v in told[k].items() if a not in ("tall_bias", "short_bias")} for k in names}
+(OUT / "canopy.js").write_text("window.CANOPY=" + json.dumps(data, separators=(",", ":"), allow_nan=False) + ";\n")
 picture(z["height"], 20, "region_height.png")
 picture(z["biomass"], 80, "region_biomass.png")
 print([f"{f.name} {f.stat().st_size / 1e3:.0f} KB" for f in OUT.glob("*") if f.name.startswith(("canopy", "region"))])

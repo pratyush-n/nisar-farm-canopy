@@ -37,7 +37,17 @@ function learnCharts() {
 }
 function files() {
   const el = $("files"); if (el.dataset.done) return; el.dataset.done = 1;
-  const rows = [["analysis/", "Averaged maps, stability maps, offsets and time series", "Start here for QGIS or Excel"], ["GSLC/", "5 m radar image on a map grid, with phase. 35 dates", "Measuring and comparing plots"], ["RSLC/", "The radar's own samples, about 4.7 × 4.5 m. 35 dates", "Research. Apply offsets.csv first"], ["GCOV/", "10 m brightness corrected for slopes. 34 dates", "Ready-made backscatter"], ["SME2/", "Soil moisture of one 200 m cell. 32 dates", "Wet or dry context"], ["S2/", "Sentinel-2 greenness, 10 m. 34 dates, 28 fully clear and used here", "Crop and leaf condition through the year"], ["explorer/vhr.jpg", `One ${F.vhr.resolution_m} m photo from ${nice(F.vhr.date)}, kept beside this page`, "Finding and counting single trees"]];
+  const nRadar = F.scenes.length, nSm = F.scenes.filter(s => s.sm != null).length, nS2 = F.s2.length;
+  const rows = [
+    ["analysis/", "Averaged maps, stability maps, offsets and time series", "Start here for QGIS or Excel"],
+    ["GSLC/", `5 m radar image on a map grid, with phase. ${nRadar} dates`, "Measuring and comparing plots"],
+    ["RSLC/", `The radar's own samples, about 4.7 × 4.5 m. ${nRadar} dates`, "Research. Apply offsets.csv first"],
+    ["GCOV/", "10 m brightness corrected for slopes", "Ready-made backscatter"],
+    ["SME2/", `Soil moisture of one 200 m cell. ${nSm} usable dates`, "Wet or dry context"],
+    ["S2/", `Sentinel-2 greenness, 10 m. ${nS2} clear dates used here`, "Crop and leaf condition through the year"],
+    ["canopy/results/", "Tree height, biomass, wood structure maps and single-tree crowns", "Packed into explorer/canopy.js by export_canopy.py"],
+    ["explorer/vhr.jpg", `One ${F.vhr.resolution_m} m photo from ${nice(F.vhr.date)}, kept beside this page`, "Finding and counting single trees"]
+  ];
   el.innerHTML = `<section class="band"><div class="wrap"><h2>What is on your computer</h2><p>All of it sits in <code>nisar_output/full_12.76351_77.38039_500m/</code>.</p><div class="scroll"><table class="stack" style="margin-top:14px"><thead><tr><th>Folder</th><th>What it holds</th><th>Use it for</th></tr></thead><tbody>${rows.map(r => `<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</tbody></table></div></div></section>
 <section class="band alt"><div class="wrap grid2"><div><h2>Add new passes</h2><p>A new pass arrives every few days. Run these in order, then reload the copy on your computer. Dates you already have are skipped.</p><pre><code>cd your-project-folder
 python fetch_farm_full.py

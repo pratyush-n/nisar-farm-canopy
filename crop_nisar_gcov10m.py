@@ -172,7 +172,7 @@ def main():
         or password == "YOUR_EARTHDATA_PASSWORD"
     ):
         raise SystemExit(
-            "Set USERNAME and PASSWORD at the top of this script."
+            "Set EARTHDATA_USERNAME and EARTHDATA_PASSWORD in .env (or the environment)."
         )
 
     if any(character in username + password for character in "\r\n"):

@@ -1,60 +1,99 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Farm radar explorer</title>
-<meta name="claude:search" content="Interactive map tool for one farm: satellite radar (NISAR L-band), a 0.5 m photo, greenness and rain over a 1 km box. Click a spot or draw a plot to see its history against similar vegetation nearby, log affected and healthy trees, test whether radar separates them, and learn how to read radar. Deep green map stage with white analysis panels. Also: crop monitoring dashboard, SAR viewer, field scouting log.">
+<meta name="claude:search" content="Interactive map tool for one farm: satellite radar (NISAR L-band), a 0.5 m photo, greenness and rain over a 1 km box. Click a spot or draw a plot to see its history against similar vegetation nearby, log affected and healthy trees, test whether radar separates them, and learn how to read radar. Map-first app with a side panel. Also: crop monitoring dashboard, SAR viewer, field scouting log.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121715);--ink:light-dark(#17201c,#edf1ee);--mute:light-dark(#5a6560,#9ba7a1);--line:light-dark(#dfe4e1,#2d3632);--wash:light-dark(#f1f4f1,#1b2320);--stage:#12382b;--stage2:#1c4a3a;--leaf:#cfe6d8;--soil:light-dark(#b0421f,#f08a63);--a:#257de0;--b:#f47230;--c:#00a888}
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f6f2,#0d1311);--card:light-dark(#fff,#151d1a);--ink:light-dark(#15211c,#eaf0ec);--mute:light-dark(#5b6762,#9aa8a1);--line:light-dark(#e1e6e1,#26302c);--wash:light-dark(#eef2ec,#1a2420);
+ --stage:#0f3326;--stage2:#184635;--stage3:#235842;--leaf:#c9e4d3;--brand:#2c8a4b;--soil:light-dark(#b0421f,#f08a63);
+ --a:#257de0;--b:#f47230;--c:#00a888;--r:14px;--shadow:0 1px 2px #0000000d,0 6px 24px light-dark(#0f33260f,#0006)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 "Anek Latin",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{line-height:1.1;font-weight:600;margin:0;text-wrap:balance}h1{font-size:26px}h2{font-size:clamp(28px,4vw,40px)}h3{font-size:21px}p{margin:.5em 0;max-width:68ch}
-.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
-header{background:var(--stage);color:#fff}header .wrap{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;padding-block:12px 0}
-nav{display:flex;overflow-x:auto;gap:4px;margin-left:auto}nav a{color:var(--leaf);text-decoration:none;padding:10px 14px;min-height:44px;border-radius:8px 8px 0 0;white-space:nowrap;font-weight:500}nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16.5px/1.55 "Anek Latin",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{line-height:1.12;font-weight:600;margin:0;text-wrap:balance;letter-spacing:-.01em}h1{font-size:20px}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}p{margin:.5em 0;max-width:68ch}
+a{color:inherit;text-underline-offset:3px}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}.wide{max-width:1680px}
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--stage) 94%,transparent);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid #ffffff14}
+header .wrap{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;min-height:62px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:#fff}.brand svg{flex:none}.brand small{display:block;font-size:13px;font-weight:400;color:var(--leaf);line-height:1.2}
+nav{display:flex;overflow-x:auto;gap:2px;margin-left:auto;padding:4px;background:#ffffff10;border-radius:12px;scrollbar-width:none}
+nav a{flex:none;color:var(--leaf);text-decoration:none;padding:8px 14px;min-height:40px;display:flex;align-items:center;border-radius:9px;white-space:nowrap;font-weight:500;font-size:15.5px;transition:background .15s}
+nav a:hover{background:#ffffff14;color:#fff}nav a[aria-current=page]{background:#fff;color:var(--stage)}
 :focus-visible{outline:3px solid #f2a600;outline-offset:2px}
-button,select,input,textarea{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 12px}
-button{cursor:pointer;font-weight:500}button:disabled{opacity:.5;cursor:default}button.main{background:var(--soil);border-color:var(--soil);color:light-dark(#fff,#1a0d07)}
-input[type=range]{padding:0;min-height:36px;width:100%;accent-color:#f2a600;border:0;background:none}
+button,select,input,textarea{font:inherit;font-size:15.5px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px}
+button{cursor:pointer;font-weight:500;transition:background .15s,border-color .15s}button:hover:not(:disabled){border-color:var(--mute)}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--soil);border-color:var(--soil);color:light-dark(#fff,#1a0d07)}button.main:hover{filter:brightness(1.07)}
+select{cursor:pointer}
+input[type=range]{padding:0;min-height:34px;width:100%;accent-color:#f2a600;border:0;background:none}
 input[type=checkbox]{min-height:0;width:20px;height:20px;accent-color:var(--soil);vertical-align:-4px;margin:0 8px 0 0}
-label{font-size:15px;color:var(--mute);display:block}label>select,label>input:not([type=checkbox]),label>textarea{display:block;width:100%;margin-top:3px;color:var(--ink)}
-.stage{background:var(--stage);color:#fff;padding-block:14px 26px}.stage label{color:var(--leaf)}.stage button,.stage select{background:var(--stage2);color:#fff;border-color:#2f6450}.stage button[aria-pressed=true]{background:#fff;color:#12382b}
+label{font-size:14px;color:var(--mute);display:block;font-weight:500}label>select,label>input:not([type=checkbox]),label>textarea{display:block;width:100%;margin-top:4px;color:var(--ink);font-weight:400}
+summary{cursor:pointer;font-weight:500}
+
+/* explore: map-first app */
+.stage{background:radial-gradient(1200px 500px at 20% -10%,#1b5a43 0,transparent 60%),var(--stage);color:#fff}
+.stage label{color:var(--leaf)}.stage button,.stage select{background:var(--stage2);color:#fff;border-color:#2f6450}.stage button:hover:not(:disabled){border-color:#7fb79a}.stage button[aria-pressed=true]{background:#fff;color:var(--stage);border-color:#fff}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:22px;align-items:start;padding-block:18px 26px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}.bar>label{flex:1 1 150px}
-.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:8px 0 0 8px;margin:0}.seg button:last-child{border-radius:0 8px 8px 0}
-.panes{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.panes.over{grid-template-columns:minmax(0,1fr) 250px}.panes.over #map2,.panes:not(.over) #fadebox{display:none}.pane>label{margin-bottom:8px}#fadebox{margin:18px 0}.under{display:flex;gap:8px 20px;align-items:flex-start;justify-content:space-between;margin:8px 0 10px}.under .chips{flex:none}.panes:not(.over) .pane>label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.times{display:grid;gap:14px 24px;grid-template-columns:minmax(0,1fr) 300px;align-items:start;margin:4px 0 20px}.cross{position:absolute;width:26px;height:26px;margin:-13px;pointer-events:none;background:linear-gradient(#f2a600,#f2a600) 50%/3px 100% no-repeat,linear-gradient(#f2a600,#f2a600) 50%/100% 3px no-repeat;filter:drop-shadow(0 0 2px #000)}
-.map{position:relative;aspect-ratio:1;max-height:max(300px,calc(100vh - 240px));width:100%;background:#0c261d;border-radius:6px;overflow:hidden;touch-action:pan-y}.map.zoom{touch-action:none}.map canvas{width:100%;height:100%;display:block;cursor:crosshair}
-.zoomer{position:absolute;right:10px;top:10px;display:grid;gap:6px}.zoomer button{width:44px;padding:0;font-size:22px}
-.read{min-height:48px;font-size:15px;padding-top:2px;color:#fff}.read b{font-weight:600}
-.ramp{height:12px;border-radius:3px;margin-top:6px}.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--leaf);gap:12px}
-.card{background:var(--bg);color:var(--ink);border-radius:10px;padding:18px 20px}.stage .card label{color:var(--mute)}.stage .card button,.stage .card select{background:var(--bg);color:var(--ink);border-color:var(--line)}.stage .card button.main{background:var(--soil);color:light-dark(#fff,#1a0d07)}.stage .card .chip[aria-pressed=true]{background:var(--wash);border-color:var(--ink)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chip{display:flex;align-items:center;gap:8px}.dot{width:13px;height:13px;border-radius:50%;flex:none;display:inline-block}
+.seg{display:flex;padding:3px;border-radius:12px;background:light-dark(#0000000a,#ffffff0d);gap:2px}.stage .seg{background:#00000033}
+.seg button{border:0;border-radius:9px;background:transparent;min-height:38px;padding:4px 14px}.stage .seg button{background:transparent;color:var(--leaf)}
+.seg button[aria-pressed=true],.stage .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0003}
+.panes{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.panes.over{grid-template-columns:minmax(0,1fr) 230px}.panes.over #map2,.panes:not(.over) #fadebox{display:none}
+.pane>label{margin-bottom:8px}.pane>label>select{font-weight:500}#fadebox{margin:18px 0}
+.under{display:flex;gap:8px 20px;align-items:center;justify-content:space-between;margin:10px 0 0;padding:10px 14px;background:#00000026;border-radius:12px}.under .chips{flex:none}
+.panes:not(.over) .pane>label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cross{position:absolute;width:26px;height:26px;margin:-13px;pointer-events:none;background:linear-gradient(#f2a600,#f2a600) 50%/3px 100% no-repeat,linear-gradient(#f2a600,#f2a600) 50%/100% 3px no-repeat;filter:drop-shadow(0 0 2px #000)}
+.map{position:relative;aspect-ratio:1;max-height:max(300px,calc(100vh - 250px));width:100%;background:#0a2219;border-radius:12px;overflow:hidden;touch-action:pan-y;box-shadow:0 0 0 1px #ffffff1a,0 10px 30px #0005}.map.zoom{touch-action:none}.map canvas{width:100%;height:100%;display:block;cursor:crosshair}
+.zoomer{position:absolute;right:10px;top:10px;display:grid;gap:6px}.stage .zoomer button{width:40px;min-height:40px;padding:0;font-size:21px;background:#0f3326d9;backdrop-filter:blur(6px);border-color:#ffffff33}
+.times{display:grid;gap:14px 24px;grid-template-columns:minmax(0,1fr) 280px;align-items:start;margin-top:12px;padding:12px 14px;background:#00000026;border-radius:12px}.times.one{grid-template-columns:minmax(0,1fr)}
+.read{min-height:24px;font-size:14.5px;color:#fff}.read b{font-weight:600}
+.ramp{height:10px;border-radius:5px;margin-top:8px}.ends{display:flex;justify-content:space-between;font-size:13.5px;color:var(--leaf);gap:12px;margin-top:2px}
+.side{display:grid;gap:14px;position:sticky;top:78px;max-height:calc(100vh - 92px);overflow-y:auto;overscroll-behavior:contain;border-radius:var(--r);scrollbar-width:thin}
+.card{background:var(--card);color:var(--ink);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.stage .card{border:0}.stage .card label{color:var(--mute)}.stage .card button,.stage .card select{background:var(--card);color:var(--ink);border-color:var(--line)}.stage .card button.main{background:var(--soil);color:light-dark(#fff,#1a0d07)}
+.stage .card .seg{background:var(--wash)}.stage .card .seg button{background:transparent;color:var(--mute)}.stage .card .seg button[aria-pressed=true]{background:var(--card);color:var(--ink)}
+.stage .card .chip[aria-pressed=true],.chip[aria-pressed=true]{background:var(--wash);border-color:var(--ink)}
+.kicker{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--mute);margin-bottom:6px}
+.side .strip{grid-template-columns:132px minmax(0,1fr) 58px;font-size:14px}.side .verdict{font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chip{display:flex;align-items:center;gap:8px;border-radius:999px;padding-inline:14px}.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
 .verdict{font-size:25px;font-weight:600;line-height:1.15;margin:12px 0 4px}
-.strip{display:grid;grid-template-columns:172px minmax(0,1fr) 70px;gap:4px 12px;align-items:center;font-size:15px;margin:7px 0}.track{height:18px;background:light-dark(#f7d9cb,#58301f);border-radius:3px;position:relative}.track i{position:absolute;left:10%;right:10%;inset-block:0;background:light-dark(#dbe5df,#33413b)}.track u{position:absolute;width:4px;margin-left:-2px;inset-block:-4px;background:var(--ink);border-radius:2px}.strip span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.note{font-size:15px;color:var(--mute)}.warn{color:var(--soil);font-weight:500}
-section.band{padding-block:clamp(28px,4vw,52px)}.alt{background:var(--wash)}
-.charts{display:grid;gap:26px 34px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:20px}.charts h3{font-size:18px}.charts .note{margin:2px 0 4px}.ch svg{display:block;width:100%;height:190px;overflow:visible;touch-action:pan-y}.ch text{font-size:13px;fill:var(--mute)}
-.band .ends{color:var(--mute)}.band .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:10px}.legend span{display:flex;gap:7px;align-items:center}
-#tip{position:fixed;z-index:9;pointer-events:none;background:#17201c;color:#fff;font-size:14px;line-height:1.35;padding:7px 10px;border-radius:6px;max-width:260px;display:none}
+.strip{display:grid;grid-template-columns:172px minmax(0,1fr) 70px;gap:4px 12px;align-items:center;font-size:15px;margin:7px 0}.bars .strip{grid-template-columns:minmax(140px,260px) minmax(60px,1fr) 68px}.track{height:16px;background:light-dark(#f7d9cb,#58301f);border-radius:8px;position:relative;overflow:visible}.track i{position:absolute;left:10%;right:10%;inset-block:0;background:light-dark(#dbe5df,#33413b)}.track u{position:absolute;width:4px;margin-left:-2px;inset-block:-4px;background:var(--ink);border-radius:2px}.strip span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:14.5px;color:var(--mute)}.warn{color:var(--soil);font-weight:500}
+
+/* content pages */
+section.band{padding-block:clamp(30px,4.5vw,60px)}.alt{background:var(--wash)}
+section.band>.wrap>h2:first-child,section.band .grid2>div>h2:first-child{margin-bottom:6px}
+.charts{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:20px}.charts h3{font-size:17px}.charts .note{margin:2px 0 6px}
+.ch{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px 10px;box-shadow:var(--shadow)}.ch svg{display:block;width:100%;height:190px;overflow:visible;touch-action:pan-y}.ch text{font-size:12.5px;fill:var(--mute)}
+.band .ends{color:var(--mute)}.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14.5px;margin-top:10px}.legend span{display:flex;gap:7px;align-items:center}
+#tip{position:fixed;z-index:30;pointer-events:none;background:#14201b;color:#fff;font-size:13.5px;line-height:1.35;padding:7px 10px;border-radius:8px;max-width:260px;display:none;box-shadow:0 6px 20px #0005}
 .grid2{display:grid;gap:28px 44px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form .full{grid-column:1/-1}
-table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}.scroll{overflow-x:auto}td button{min-height:36px;padding:2px 10px}
-code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}pre{overflow-x:auto;background:var(--wash);padding:12px 14px;border-radius:8px}
-.big{font-size:38px;font-weight:600;line-height:1}.log{display:grid;gap:8px;margin-top:14px}.log div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;font-size:15px}.log b{display:block;height:22px;border-radius:0 4px 4px 0;background:var(--stage2);position:relative}.log b.hi{background:var(--soil)}.log em{font-style:normal;font-size:14px;color:var(--mute);display:block}
-.stack3{display:flex;height:26px;gap:2px;border-radius:4px;overflow:hidden}.stack3 i{height:100%}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;font-size:13.5px;color:var(--mute)}.scroll{overflow-x:auto}td button{min-height:34px;padding:2px 10px}
+code{font:13.5px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:var(--wash);padding:1px 5px;border-radius:5px}pre{overflow-x:auto;background:var(--wash);padding:12px 14px;border-radius:10px}pre code{background:none;padding:0}
+.big{font-size:36px;font-weight:600;line-height:1.05;letter-spacing:-.02em}
+.tiles{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 8px}.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow)}.tile .big{font-size:34px}.tile p{margin:.35em 0 0;font-size:14.5px;color:var(--mute)}.tile.lead{border-top:4px solid var(--brand)}
+#bnow>.grid2,#bnow>h3{margin-top:30px}#bnow .grid2 .big{font-size:28px}
+.log{display:grid;gap:8px;margin-top:14px}.log div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;font-size:15px}.log b{display:block;height:22px;border-radius:0 6px 6px 0;background:var(--stage2);position:relative}.log b.hi{background:var(--soil)}.log em{font-style:normal;font-size:14px;color:var(--mute);display:block}
+.stack3{display:flex;height:26px;gap:2px;border-radius:6px;overflow:hidden}.stack3 i{height:100%}
 dl{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:8px 18px;margin:16px 0}dt{font-weight:600}dd{margin:0}
-[hidden]{display:none!important}#load{padding:60px 0;color:#fff}
-@media(max-width:860px){.times,.grid2{grid-template-columns:minmax(0,1fr)}nav{margin-left:0;width:100%}}
-@media(max-width:620px){.panes,.panes.over{grid-template-columns:minmax(0,1fr)}.panes{gap:10px}.map{aspect-ratio:10/7}.panes:not(.over) #map2 .zoomer{display:none}.under{display:block}.panes.over .map{aspect-ratio:1}.read{min-height:72px}.charts{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:104px minmax(0,1fr) 62px}.log div{grid-template-columns:110px minmax(0,1fr)}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}.stack thead{display:none}.stack tr{display:block;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}}
+ul{padding-left:1.2em}li{margin:.3em 0}
+[hidden]{display:none!important}#load{padding:80px 0;color:#fff;min-height:60vh}
+@media(max-width:1180px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none;overflow:visible;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.side>.card:first-child{grid-row:span 2}}
+@media(max-width:860px){.grid2,.side{grid-template-columns:minmax(0,1fr)}.side>.card:first-child{grid-row:auto}nav{margin-left:0;width:100%;margin-bottom:8px}.tiles{grid-template-columns:minmax(0,1fr)}.charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){header{position:static}html{scroll-padding-top:0}.side{top:0}nav a{padding:8px 10px;font-size:14.5px}header .wrap{padding-top:8px}.times{grid-template-columns:minmax(0,1fr)}.panes,.panes.over{grid-template-columns:minmax(0,1fr)}.panes{gap:10px}.map{aspect-ratio:10/7}.panes:not(.over) #map2 .zoomer{display:none}.under{display:block}.panes.over .map{aspect-ratio:1}.read{min-height:44px}.strip,.side .strip{grid-template-columns:104px minmax(0,1fr) 58px}.bars .strip{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin:10px 0}.bars .strip span:nth-child(2){grid-column:1/-1;order:3}.log div{grid-template-columns:110px minmax(0,1fr)}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}.stack thead{display:none}.stack tr{display:block;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.big{font-size:30px}.brand small{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><div class="wrap"><h1>Farm radar explorer</h1><nav aria-label="Views"><a href="#explore">Explore</a><a href="#biomass">Height & biomass</a><a href="#trees">My trees</a><a href="#learn">Understand</a><a href="#files">Files</a></nav></div></header>
+<header><div class="wrap wide"><a class="brand" href="#explore"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#2c8a4b"/><path d="M17 26V15" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M17 17c-5 0-7-3.5-7-7 4.5 0 7 2.5 7 7zm0-2c0-4.5 2.5-7 7-7 0 3.5-2 7-7 7z" fill="#cfe6d8"/><path d="M8.5 25.5a12 12 0 0 1 17 0" stroke="#f2a600" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span><h1>Farm radar explorer</h1><small>NISAR radar · GEDI laser · Heggadagere</small></span></a><nav aria-label="Views"><a href="#explore">Explore</a><a href="#biomass">Height & biomass</a><a href="#trees">My trees</a><a href="#learn">Understand</a><a href="#files">Files</a></nav></div></header>
 <main>
 <div class="stage" id="load"><div class="wrap"><h2>Loading your farm</h2><p id="loadmsg">Reading about 5 MB of radar, photos and rain.</p></div></div>
 
 <div id="explore" hidden>
-<div class="stage"><div class="wrap">
- <div class="bar" style="justify-content:space-between"><div class="seg" id="view" role="group" aria-label="Map layout"><button data-v="side">Side by side</button><button data-v="over">Overlay</button></div>
-  <div class="seg" id="pass" role="group" aria-label="Satellite pass"><button data-v="012">Morning</button><button data-v="077">Evening</button></div></div>
+<div class="stage"><div class="wrap wide app">
+ <div class="mapcol">
+ <div class="bar" style="justify-content:space-between;align-items:center"><div class="seg" id="view" role="group" aria-label="Map layout"><button data-v="side">Side by side</button><button data-v="over">Overlay</button></div>
+  <div class="seg" id="pass" role="group" aria-label="Satellite pass"><button data-v="012">Morning pass</button><button data-v="077">Evening pass</button></div></div>
  <div class="panes" id="panes">
   <div class="pane" id="pane1"><label><span id="lab1">First map</span><select id="layer"></select></label>
    <div class="map" id="map"><canvas id="cv" aria-label="First map of the farm. Click to choose a spot."></canvas><i class="cross" hidden></i><div class="zoomer"><button id="zin" data-z="2" aria-label="Zoom in">+</button><button id="zout" data-z="0.5" aria-label="Zoom out">−</button></div></div>
@@ -65,21 +104,24 @@ dl{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:8px 
    <div id="ramp2"></div></div>
  </div>
  <div class="under"><div class="read" id="read">Scroll or pinch to zoom, drag to move, click to study a spot.</div><div class="chips" style="margin:0"><button id="draw">Draw a plot</button><button id="undoPt" hidden>Undo corner</button><button id="clear">Clear all</button></div></div>
- <div class="times"><div id="timebox"><label id="timelab" for="time">Date</label><input type="range" id="time" min="0" step="1"><div class="bar" style="margin:4px 0 0"><div class="seg" id="mode" role="group" aria-label="Time"><button data-v="avg">All dates averaged</button><button data-v="one">One date</button></div><button id="play">Play dates</button></div></div>
-  <label>Radar detail<select id="smooth"><option value="1">Sharpest: raw 5 m squares, grainy</option><option value="3">Balanced: 15 m average</option><option value="5">Smoothest: 25 m average</option></select></label></div>
- <div class="card grid2"><div>
-  <h3>What is this spot doing?</h3>
-  <div class="chips" id="spots"></div>
-  <div id="verdict"></div></div><div>
+ <div class="times" id="times"><div id="timebox"><label id="timelab" for="time">Date</label><input type="range" id="time" min="0" step="1"><div class="bar" style="margin:6px 0 0;align-items:center"><div class="seg" id="mode" role="group" aria-label="Time"><button data-v="avg">All dates averaged</button><button data-v="one">One date</button></div><button id="play">Play dates</button></div></div>
+  <label id="smoothbox">Radar detail<select id="smooth"><option value="1">Sharpest: raw 5 m squares, grainy</option><option value="3">Balanced: 15 m average</option><option value="5">Smoothest: 25 m average</option></select></label></div>
+ </div>
+ <aside class="side" aria-label="Spot details">
+  <div class="card"><div class="kicker">Your spot</div><h3>What is this spot doing?</h3>
+   <div class="chips" id="spots"></div>
+   <div id="verdict"></div></div>
+  <div class="card"><div class="kicker">Find a place</div>
   <form id="goto" class="form" ><label class="full">Go to a position (latitude, longitude)<input id="ll" placeholder="12.763540, 77.380412" autocomplete="off"></label><button class="full">Add this spot</button></form>
   <p class="note" id="gotomsg" role="status"></p>
   <details><summary>Change how spots are judged</summary>
    <div class="form" style="margin-top:12px"><label class="full">Patch size around a clicked spot<select id="patch"><option value="3">15 m: sharper, noisier</option><option value="5">25 m: recommended</option><option value="7">35 m</option><option value="9">45 m: steadier, blurs plots</option></select></label>
    <label>Before, from<select id="p0"></select></label><label>to<select id="p1"></select></label><label>After, from<select id="p2"></select></label><label>to<select id="p3"></select></label>
    <label class="full" style="color:var(--ink)"><input type="checkbox" id="alike">Outline on the map which places count as similar</label></div></details>
- </div></div>
+  </div>
+ </aside>
 </div></div>
-<section class="band"><div class="wrap"><h2>History of your spots</h2><p class="note">Lines are your spots. The grey band is where 80% of similar vegetation within 500 m sits, for the spot you have selected. Click a date to see it on the map.</p><div class="legend" id="legend"></div><div class="charts" id="charts"></div></div></section>
+<section class="band"><div class="wrap wide"><div class="kicker">Over time</div><h2>History of your spots</h2><p class="note">Lines are your spots. The grey band is where 80% of similar vegetation within 500 m sits, for the spot you have selected. Click a date to see it on the map.</p><div class="legend" id="legend"></div><div class="charts" id="charts"></div></div></section>
 </div>
 
 <div id="biomass" hidden></div>
@@ -91,7 +133,7 @@ dl{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:8px 
   <form id="tf" class="form" style="margin-top:12px"><label class="full">Latitude, longitude (printed on your GPS camera photo)<input id="tll" required placeholder="12.763540, 77.380412" autocomplete="off"></label><label>Condition<select id="tst"><option value="affected">Affected</option><option value="healthy">Healthy</option><option value="unsure">Not sure</option></select></label><label>Date checked<input id="tdt" type="date"></label><label class="full">What you saw<textarea id="tnt" rows="2" placeholder="Holes at 1 m height, brown liquid"></textarea></label><button class="main" id="tsave">Save tree</button><button type="button" id="tcancel" hidden>Cancel</button></form>
   <p class="note" id="tmsg" role="status"></p>
  </div><div id="test"></div></div>
- <div class="bar" style="margin:30px 0 8px;align-items:center"><h3 style="margin-right:auto" id="tcount">Your trees</h3><button id="tundo" hidden>Undo delete</button><button id="tcopy">Copy as CSV</button><button id="tdown" hidden>Download CSV</button></div>
+ <div class="bar" style="margin:30px 0 8px;align-items:center"><h3 style="margin-right:auto" id="tcount">Your trees</h3><button id="tundo" hidden>Undo delete</button><button id="tcopy">Copy as CSV</button><button id="tdown">Download CSV</button></div>
  <div id="tlist"></div>
  <details style="margin-top:18px"><summary>Paste trees from a CSV</summary><label style="margin-top:10px">One tree per line: latitude, longitude, condition, date, note<textarea id="tpaste" rows="4"></textarea></label><button id="timport" style="margin-top:8px">Add these trees</button></details>
  <p class="note" id="tstore"></p>

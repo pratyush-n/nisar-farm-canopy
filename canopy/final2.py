@@ -75,11 +75,11 @@ for target in ["height", "biomass", *WOOD, *extra]:
         out[target + "_error_table"] = ranges(best[k], (truth - best)[k])
         print("   plots", {a: round(v["rmse"], 2) for a, v in s.items() if isinstance(v, dict)})
     else:
-        wood_scores[target] = {a: v for a, v in s.items() if not isinstance(v, dict)} | {"average": float(truth[k].mean())}
+        wood_scores[target] = {a: v for a, v in s.items() if not isinstance(v, dict) and a not in ("tall_bias", "short_bias")} | {"average": float(truth[k].mean())}
         out["wood_" + target], out["wood_farm_" + target] = fix(maps[target]).astype("f4"), fix(maps["farm_" + target]).astype("f4")
 left, top = FARM[0] - 520, FARM[1] + 520
 np.savez_compressed(HERE / "final_maps.npz", farm_left=left, farm_top=top, **{k: v for k, v in out.items() if not k.startswith("wood_")})
 np.savez_compressed(HERE / "wood_maps.npz", **{k[5:]: v for k, v in out.items() if k.startswith("wood_")})
-(HERE / "final_scores.json").write_text(json.dumps(scores))
-(HERE / "wood_scores.json").write_text(json.dumps(wood_scores))
+(HERE / "final_scores.json").write_text(json.dumps(scores, allow_nan=False))
+(HERE / "wood_scores.json").write_text(json.dumps(wood_scores, allow_nan=False))
 print("farm box height", np.percentile(out["farm_height"], [5, 50, 95]).round(1), "biomass", np.percentile(out["farm_biomass"], [5, 50, 95]).round(1))

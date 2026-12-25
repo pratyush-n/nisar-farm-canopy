@@ -371,15 +371,16 @@ def local():
 
 
 # ---------- AlphaEarth, whole area, as stored (whole numbers) ----------
-def aef():
+def aef(year=2025, path=None):
     import pandas as pd
     index = OUT / "index.parquet"
-    index.write_bytes(session().get("https://data.source.coop/tge-labs/aef/v1/annual/aef_index.parquet", timeout=300).content)
+    if not index.exists():
+        index.write_bytes(session().get("https://data.source.coop/tge-labs/aef/v1/annual/aef_index.parquet", timeout=300).content)
     t = pd.read_parquet(index, columns=["path", "year", "utm_zone", "utm_west", "utm_south", "utm_east", "utm_north"])
-    t = t[(t.utm_zone.astype(str) == "43N") & (t.utm_west < BX1) & (t.utm_east > BX0) & (t.utm_south < BY1) & (t.utm_north > BY0) & (t.year == 2025)]
+    t = t[(t.utm_zone.astype(str) == "43N") & (t.utm_west < BX1) & (t.utm_east > BX0) & (t.utm_south < BY1) & (t.utm_north > BY0) & (t.year == int(year))]
     paths = [p.replace("s3://us-west-2.opendata.source.coop/", "/vsicurl/https://data.source.coop/") for p in t.path]
     ny, nx = (BY1 - BY0) // 10, (BX1 - BX0) // 10
-    out = np.lib.format.open_memmap(OUT / "aef.npy", "w+", "i1", (64, ny, nx))
+    out = np.lib.format.open_memmap(path or OUT / "aef.npy", "w+", "i1", (64, ny, nx))
     out[:] = -128
     print(len(paths), "tiles", flush=True)
 
@@ -463,6 +464,122 @@ def palsar():
     (OUT / "land.json").write_text(json.dumps(["palsar_HH", "palsar_HH_new", "palsar_HV", "palsar_HV_new", "elevation", "slope", "above_around"]))
 
 
+# ---------- version 3: more open data ----------
+CHM1 = "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/"
+
+
+def fetch(url, path, tries=6):
+    import subprocess
+    for _ in range(tries):
+        if subprocess.run(["curl", "-sfL", "--retry", "5", "--connect-timeout", "30", "-o", str(path), url]).returncode == 0 and path.stat().st_size > 10000:
+            return True
+        time.sleep(10)
+    return False
+
+
+def chm1():
+    """Meta's first 1 m height map (older photos, 65536-pixel tiles one zoom level up), on the same grid as chm.npy."""
+    r0, r1, c0, c1 = grid()
+    out = np.lib.format.open_memmap(OUT / "chm1.npy", "w+", "u1", (r1 - r0, c1 - c0))
+    out[:] = 255
+    T, folder = 65536, OUT / "v1"
+    folder.mkdir(exist_ok=True)
+    jobs = [("".join(str((tx >> i & 1) + 2 * (ty >> i & 1)) for i in range(8, -1, -1)), ty, tx)
+            for ty in range(r0 // T, (r1 - 1) // T + 1) for tx in range(c0 // T, (c1 - 1) // T + 1)]
+    print(len(jobs), "tiles", flush=True)
+
+    def one(job):
+        key, ty, tx = job
+        f = folder / f"{key}.tif"
+        if not fetch(CHM1 + key + ".tif", f):
+            print("no tile", key, flush=True)
+            return
+        a, b, c, d = max(r0, ty * T), min(r1, (ty + 1) * T), max(c0, tx * T), min(c1, (tx + 1) * T)
+        with rasterio.open(f) as src:
+            for s in range(a, b, 4096):              # a strip at a time keeps memory low
+                e = min(b, s + 4096)
+                out[s - r0:e - r0, c - c0:d - c0] = src.read(1, window=((s - ty * T, e - ty * T), (c - tx * T, d - tx * T)))
+        f.unlink()
+        print("tile", key, flush=True)
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, jobs))
+    out.flush()
+    q = out[::97, ::97]
+    print("picture", out.shape, "filled", (q != 255).mean(), "mean height", q[q != 255].mean(), flush=True)
+
+
+def warp(path, cell, how=Resampling.bilinear):
+    """Any raster onto the box's UTM grid at this cell size, NaN where empty."""
+    ny, nx = (BY1 - BY0) // cell, (BX1 - BX0) // cell
+    with rasterio.Env(**GDAL), rasterio.open(path) as src, WarpedVRT(src, crs="EPSG:32643", transform=from_origin(BX0, BY1, cell, cell), width=nx, height=ny, resampling=how, src_nodata=src.nodata) as v:
+        a = v.read(1, masked=True).astype("f4")
+    return a.filled(np.nan)
+
+
+def eth():
+    """ETH global canopy height, 10 m, 2020 (Lang et al. 2023), with its own doubt."""
+    base = "https://libdrive.ethz.ch/public.php/dav/files/cO8or7iOe5dT2Rt/3deg_cogs/ETH_GlobalCanopyHeight_10m_2020_{}_{}.tif"
+    layers = []
+    for kind in ("Map", "Map_SD"):
+        whole = None
+        for tile in ("N12E075", "N09E075"):
+            f = OUT / f"eth_{tile}_{kind}.tif"
+            if not f.exists() and not fetch(base.format(tile, kind), f):
+                raise SystemExit(f"ETH {tile} {kind} not downloaded")
+            a = warp(f, 10)
+            whole = a if whole is None else np.where(np.isfinite(a), a, whole)
+            f.unlink()
+        layers.append(whole)
+        print(kind, "filled", np.isfinite(whole).mean().round(3), "median", np.nanmedian(whole), flush=True)
+    np.save(OUT / "eth.npy", np.array(layers, "f2"))
+
+
+def cci():
+    """ESA Climate Change Initiative biomass, 100 m (v6), three years and the doubt of the last."""
+    base = "https://dap.ceda.ac.uk/neodc/esacci/biomass/data/agb/maps/v6.0/geotiff/{y}/N20E070_ESACCI-BIOMASS-L4-AGB{s}-MERGED-100m-{y}-fv6.0.tif"
+    out, names = [], []
+    for y, s in (("2020", ""), ("2021", ""), ("2022", ""), ("2022", "_SD")):
+        f = OUT / f"cci_{y}{s}.tif"
+        if not f.exists() and not fetch(base.format(y=y, s=s), f):
+            print("missing", y, s, flush=True)
+            continue
+        out.append(warp(f, 25))
+        f.unlink()
+        names.append(f"cci{s.lower()}_{y}")
+        print(names[-1], "filled", np.isfinite(out[-1]).mean().round(3), "median", np.nanmedian(out[-1]), flush=True)
+    np.save(OUT / "cci.npy", np.array(out, "f4"))
+    (OUT / "cci.json").write_text(json.dumps(names))
+
+
+def aefyear():
+    """AlphaEarth of each shot's own year (2019-2025), footprint-weighted, at the moved positions."""
+    t, s = np.load(OUT / "shots.npz"), np.load(OUT / "shift.npz")
+    x, y = t["x"] + s["dx"], t["y"] + s["dy"]
+    year = np.clip(t["year"].astype(int), 2019, 2025)
+    out = np.lib.format.open_memmap(OUT / "table_aefy.npy", "w+", "f2", (len(x), 128))
+    table = np.sign(np.arange(-128, 128)) * (np.arange(-128, 128) / 127.5) ** 2
+    er, ec = (BY1 - y) / 10, (x - BX0) / 10
+    for yr in range(2019, 2026):
+        mine = np.flatnonzero(year == yr)
+        if not mine.size:
+            continue
+        started = time.time()
+        path = OUT / "aef.npy" if yr == 2025 else OUT / f"aef_{yr}.npy"
+        if yr != 2025:
+            aef(yr, path)
+        e = np.load(path, mmap_mode="r")
+        for b in range(64):
+            layer = np.array(e[b])
+            out[mine, b] = soft(layer, er[mine], ec[mine], 0.65, 2, table, -128)
+            out[mine, 64 + b] = soft(layer, er[mine], ec[mine], 3.0, 6, table, -128)
+        del e
+        if yr != 2025:
+            path.unlink()
+        print("year", yr, len(mine), "shots", f"{time.time() - started:.0f}s", flush=True)
+    out.flush()
+    (OUT / "table_aefy.json").write_text(json.dumps([f"aefy_{b:02d}" for b in range(64)] + [f"aefywide_{b:02d}" for b in range(64)]))
+
+
 # ---------- one table ----------
 CIRCLE = [0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.98, 1.0]
 
@@ -488,6 +605,25 @@ def describe(lon, lat, x, y, chm_path=OUT / "chm.npy", aef_path=OUT / "aef.npy")
         wide[:, b] = soft(layer, er, ec, 3.0, 6, table, -128)
     names += [f"aef_{b:02d}" for b in range(64)] + [f"aefwide_{b:02d}" for b in range(64)]
     cols += [near, wide]
+    if (OUT / "chm1.npy").exists():                  # Meta's older map
+        a1 = np.load(OUT / "chm1.npy", mmap_mode="r")
+        for radius in (12.5, 25.0, 60.0):
+            c = np.concatenate([circles(a1, row[i:i + 200000], col[i:i + 200000], radius * metre, np.zeros(1), np.zeros(1), np.array(CIRCLE))[:, 0] for i in range(0, len(row), 200000)])
+            names += [f"chmone{radius:.0f}_{n}" for n in [f"p{100 * s:.0f}" for s in CIRCLE] + ["mean", "sd", "over2", "over7"]]
+            cols.append(c.astype("f2"))
+    if (OUT / "eth.npy").exists():                   # ETH 10 m height and its doubt
+        eth = np.load(OUT / "eth.npy").astype("f4")
+        at10 = ((BY1 - y) / 10 - 0.5, (x - BX0) / 10 - 0.5)
+        for k, n in enumerate(("eth", "ethsd")):
+            l = np.nan_to_num(eth[k], nan=float(np.nanmedian(eth[k])))
+            cols.append(map_coordinates(l, at10, order=1, mode="nearest")[:, None].astype("f4"))
+            cols.append(map_coordinates(uniform_filter(l, 5), at10, order=1, mode="nearest")[:, None].astype("f4"))
+            names += [n, n + "_50"]
+    if (OUT / "cci.npy").exists():                   # ESA biomass maps
+        for n, l in zip(json.loads((OUT / "cci.json").read_text()), np.load(OUT / "cci.npy")):
+            l = np.nan_to_num(l, nan=float(np.nanmedian(l)))
+            cols.append(map_coordinates(l, ((BY1 - y) / 25 - 0.5, (x - BX0) / 25 - 0.5), order=1, mode="nearest")[:, None].astype("f4"))
+            names.append(n)
     land, labels = np.load(OUT / "land.npy"), json.loads((OUT / "land.json").read_text())
     at = ((BY1 - y) / 25 - 0.5, (x - BX0) / 25 - 0.5)
     for n, l in zip(labels, land):

@@ -47,17 +47,19 @@ Columns of `gedi_shots_196x168km.npz`:
 | File | What it is |
 |---|---|
 | `test_square_shots.npz` | The 160,067 GEDI shots inside the test square: `rh98`, `rh95`, `rh50`, `agbd`, quality flags. `strict` means sensitivity > 0.95. |
-| `hidden_test_guesses/guess_*_friends.npz` | For every shot: `guess` (from a model that never saw that shot's 4 km block), `truth`, `fold` (hidden group 0–4), `recent` (scored shots: 2023 or later, strict). Height, biomass and the eight structure targets. |
-| `hidden_test_guesses/guess_wsci_teacher.npz` | The same for structural complexity |
+| `hidden_test_guesses/guess_*_friends.npz` | For every shot (v2): `guess` (from a model that never saw that shot's 4 km block), `truth`, `fold` (hidden group 0–4), `recent` (scored shots: 2023 or later, strict). Height, biomass and the eight structure targets. |
+| `hidden_test_guesses/guess_wsci_teacher.npz` | The same for structural complexity (v2) |
+| `hidden_test_guesses/guess3_*_blend.npz` | Optional v3 ensemble hidden-test guesses (from `canopy/final3.py blend`), when included |
 | `hidden_test_guesses/guess_height_best.npz`, `guess_biomass.npz` | First version, for comparison. Includes NISAR-only guesses. |
 
 Any score in the main README can be recomputed from these files, for example:
 
 ```python
-import numpy as np
+import json, numpy as np
+print(json.load(open("data/scores/final_scores.json"))["height mix"])
 g = np.load("data/test/hidden_test_guesses/guess_height_friends.npz")
 k = g["recent"] & np.isfinite(g["truth"])
-print(np.sqrt(np.mean((g["guess"][k] - g["truth"][k]) ** 2)))   # 2.708 m before straightening
+print(np.sqrt(np.mean((g["guess"][k] - g["truth"][k]) ** 2)))   # v2 baseline: 2.708 m before straightening
 ```
 
 ## `farm/`

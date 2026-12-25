@@ -8,6 +8,9 @@ rasterio>=1.4
 pyproj>=3.6
 lightgbm>=4.3
 pyarrow>=15
+matplotlib>=3.8
 # Browser check of the website (then: python -m playwright install chromium)
 playwright>=1.45
+# Note: NISAR cropping/analysis scripts (crop_nisar.py, fetch_farm_full.py, analyze_farm.py,
+# fetch_photos.py, fetch_vhr.py, build_explorer.py) also use system GDAL Python bindings (osgeo.gdal).
 # The big training runs (canopy/colab) also use numba, pandas and torch, which Colab already has.

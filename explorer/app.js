@@ -118,14 +118,14 @@ const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const RAMP = { gray: ["#000000", "#ffffff"], green: ["#f4f1de", "#b9d8a0", "#5fa463", "#1d6b3a", "#063d20"], blue: ["#e3effc", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"], change: ["#c22f30", "#ec8f86", "#e9e9e9", "#7fb0ea", "#1757ac"] };
 for (const k in RAMP) RAMP[k] = RAMP[k].map(hex);
 const LAYERS = {
-  hv: { name: "Canopy (HV radar)", radar: 1, ramp: "gray", lo: -23, hi: -7, unit: "dB", ends: ["Little vegetation", "Dense leaves and branches"], map: () => radarMap("HV") },
-  hh: { name: "Trunks, ground and walls (HH radar)", radar: 1, ramp: "gray", lo: -16, hi: 2, unit: "dB", ends: ["Smooth or dry ground", "Trunks, walls, wet rough soil"], map: () => radarMap("HH") },
-  ratio: { name: "Canopy share (HV minus HH)", radar: 1, ramp: "green", lo: -14, hi: -4, unit: "dB", ends: ["Ground or walls dominate", "Canopy dominates"], map: () => { const a = radarMap("HV"), b = radarMap("HH"); return a.map((v, i) => v - b[i]); } },
-  change: { name: "Canopy change between periods", passOnly: 1, ramp: "change", lo: -3, hi: 3, unit: "dB", ends: ["Lost canopy signal", "Gained"], map: () => changeMap(S.pass, Math.max(5, S.smooth)) },
-  coh: { name: "Stability over 12 days", passOnly: 1, ramp: "blue", lo: .2, hi: .8, unit: "", ends: ["Moves or changes (leaves)", "Fixed (buildings, bare soil)"], map: () => cached("coh" + S.pass, () => Float32Array.from(unb64(F.coh[S.pass]), v => v ? (v - 1) / 254 : NaN)) },
-  type: { name: "What the radar bounced off (4 polarizations)", ends: ["Red: walls and trunks. Green: canopy. Blue: bare soil.", ""], rgb: () => cached("type", pauli) },
-  photo: { name: "Photo, 0.5 m (single trees)", image: 1, ends: ["", ""] },
-  ndvi: { name: "Greenness (NDVI, 10 m)", photo: 1, ramp: "green", lo: .15, hi: .85, unit: "", ends: ["Bare or dry", "Very green"], map: () => cached("g" + S.photo, () => { const m = ndviMap(S.photo, 1), o = new Float32Array(NN); for (let j = 0; j < NN; j++) o[j] = m[((j / N | 0) >> 1) * 100 + (j % N >> 1)]; return o; }) }
+  hv: { name: "Canopy (HV radar)", short: "canopy radar", radar: 1, ramp: "gray", lo: -23, hi: -7, unit: "dB", ends: ["Little vegetation", "Dense leaves and branches"], map: () => radarMap("HV") },
+  hh: { name: "Trunks, ground and walls (HH radar)", short: "trunks radar", radar: 1, ramp: "gray", lo: -16, hi: 2, unit: "dB", ends: ["Smooth or dry ground", "Trunks, walls, wet rough soil"], map: () => radarMap("HH") },
+  ratio: { name: "Canopy share (HV minus HH)", short: "canopy share", radar: 1, ramp: "green", lo: -14, hi: -4, unit: "dB", ends: ["Ground or walls dominate", "Canopy dominates"], map: () => { const a = radarMap("HV"), b = radarMap("HH"); return a.map((v, i) => v - b[i]); } },
+  change: { name: "Canopy change between periods", short: "canopy change", passOnly: 1, ramp: "change", lo: -3, hi: 3, unit: "dB", ends: ["Lost canopy signal", "Gained"], map: () => changeMap(S.pass, Math.max(5, S.smooth)) },
+  coh: { name: "Stability over 12 days", short: "stability", passOnly: 1, ramp: "blue", lo: .2, hi: .8, unit: "", ends: ["Moves or changes (leaves)", "Fixed (buildings, bare soil)"], map: () => cached("coh" + S.pass, () => Float32Array.from(unb64(F.coh[S.pass]), v => v ? (v - 1) / 254 : NaN)) },
+  type: { name: "What the radar bounced off (4 polarizations)", short: "4-pol radar", ends: ["Red: walls and trunks. Green: canopy. Blue: bare soil.", ""], rgb: () => cached("type", pauli) },
+  photo: { name: "Photo, 0.5 m (single trees)", short: "photo", image: 1, ends: ["", ""] },
+  ndvi: { name: "Greenness (NDVI, 10 m)", short: "greenness", photo: 1, ramp: "green", lo: .15, hi: .85, unit: "", ends: ["Bare or dry", "Very green"], map: () => cached("g" + S.photo, () => { const m = ndviMap(S.photo, 1), o = new Float32Array(NN); for (let j = 0; j < NN; j++) o[j] = m[((j / N | 0) >> 1) * 100 + (j % N >> 1)]; return o; }) }
 };
 const radarMap = pol => S.mode === "avg" ? averageDb(standard(S.pass), pol, S.smooth) : smoothDb(IDX[S.pass][S.time[S.pass]], pol, S.smooth);
 function pauli() {
@@ -148,6 +148,7 @@ const view = (w, h) => { const k = w * S.zoom / 1000, hw = w / k / 2, hh = h / k
 const painted = {}, picture = id => { const key = [S.pass, S.mode, S.time[S.pass], S.photo, S.smooth, S.per].join("|"); if (painted[id]?.key !== key) painted[id] = { key, c: paint(id) }; return painted[id].c; };
 function draw() {
   const over = S.view === "over"; for (const m of ["map", "map2"]) $(m).classList.toggle("zoom", S.zoom > 1);
+  for (const b of document.querySelectorAll(".zoomer button")) b.disabled = +b.dataset.z > 1 ? S.zoom >= 16 : S.zoom <= 1;
   if (over) drawPane($("cv"), S.layer2, S.layer); else { drawPane($("cv"), S.layer); drawPane($("cv2"), S.layer2); }
 }
 /* One map. `top`, if given, is laid over `base` at the fade strength. */
@@ -167,22 +168,28 @@ function drawPane(cv, base, top) {
   if (drawing) { g.beginPath(); drawing.forEach((p, q) => g[q ? "lineTo" : "moveTo"](X(p[0]), Y(p[1]))); g.lineWidth = 3; g.strokeStyle = "#f2a600"; g.stroke(); g.fillStyle = "#f2a600"; for (const p of drawing) g.fillRect(X(p[0]) - 4, Y(p[1]) - 4, 8, 8); }
   const bar = S.zoom > 10 ? 10 : S.zoom > 3 ? 25 : S.zoom > 1 ? 50 : 100; g.fillStyle = "#000a"; g.fillRect(10, h - 34, bar * v.k + 16, 26); g.fillStyle = "#fff"; g.fillRect(18, h - 14, bar * v.k, 3); g.font = "13px sans-serif"; g.fillText(bar + " m", 18, h - 18);
 }
-function describe(x, y) {
-  const id = LAYERS[S.layer].map ? S.layer : S.layer2, L = LAYERS[id], [c, r] = cell(x, y), j = r * N + c, head = ll(x, y); if ([S.layer, S.layer2].some(q => LAYERS[q].trees)) { const t = treeAt(x, y); if (t) return `${head} · <b>${t.young ? "Young tree, height not known" : `Tree about ${t.h.toFixed(0)} m tall`}</b>, crown ${t.d.toFixed(1)} m wide`; } if (!L.map) return head;
+function describe(x, y, pref) {
+  const first = pref && LAYERS[pref] ? pref : S.layer, other = first === S.layer ? S.layer2 : S.layer;
+  const id = LAYERS[first].map ? first : LAYERS[other].map ? other : first, L = LAYERS[id], [c, r] = cell(x, y), j = r * N + c, head = ll(x, y);
+  if ([S.layer, S.layer2].some(q => LAYERS[q].trees)) { const t = treeAt(x, y); if (t) return `${head} · <b>${t.young ? "Young tree, height not known" : `Tree about ${t.h.toFixed(0)} m tall`}</b>, crown ${t.d.toFixed(1)} m wide`; }
+  if (!L.map) return head;
   const m = L.map(), v = m && m[j]; if (v == null || v !== v) return head + " · no data";
   return `${head} · <b>${num(v, L.unit ? 1 : 2)} ${L.unit}</b>${id === "change" ? (([lo, hi]) => v < lo ? ", among the strongest 10% of losses in this box" : v > hi ? ", among the strongest 10% of gains in this box" : ", ordinary for this box")(cached(`cq${S.pass}${S.smooth}${S.per}`, () => { const s = Float64Array.from(m).filter(q => q === q).sort(); return [quant(s, .1), quant(s, .9)]; })) : ""}`;
 }
 
 /* ---------- controls ---------- */
-const photoOn = () => LAYERS[S.layer].photo || (S.layer2 && LAYERS[S.layer2].photo), radarOn = () => LAYERS[S.layer].radar || (S.layer2 && LAYERS[S.layer2].radar);
+const photoOn = () => LAYERS[S.layer].photo || (S.layer2 && LAYERS[S.layer2].photo), radarOn = () => LAYERS[S.layer].radar || (S.layer2 && LAYERS[S.layer2].radar), smoothOn = () => [S.layer, S.layer2].some(id => LAYERS[id]?.radar || id === "change");
 let timer = null;
 const OLDER = "https://livingatlas.arcgis.com/wayback/#mapCenter=77.38039%2C12.76351%2C18&mode=explore";
 function rainBefore(d) { const i = Math.round((ms(d) - ms(F.rain.start)) / DAY); return F.rain.mm.slice(Math.max(0, i - 2), i + 1).reduce((a, b) => a + (b || 0), 0); }
 function controls() {
   const L = LAYERS[S.layer], radarTime = LAYERS[S.layer].radar || (radarOn() && !LAYERS[S.layer].photo), list = radarTime ? IDX[S.pass].map(i => F.scenes[i].d) : F.s2;
-  $("layer").value = S.layer; $("layer2").value = S.layer2; $("smooth").value = S.smooth; $("panes").classList.toggle("over", S.view === "over"); $("lab1").textContent = S.view === "over" ? "On top" : "First map"; $("lab2").textContent = S.view === "over" ? "Underneath" : "Second map"; $("split").value = S.split; $("fadelab").textContent = `Fade: ${S.split}% ${LAYERS[S.layer].image ? "photo" : LAYERS[S.layer].photo ? "greenness" : "radar"}`; for (const b of $("view").children) b.setAttribute("aria-pressed", b.dataset.v === S.view);
+  const topLabel = L.short || L.name.split(" (")[0].toLowerCase();
+  $("layer").value = S.layer; $("layer2").value = S.layer2; $("smooth").value = S.smooth; $("panes").classList.toggle("over", S.view === "over"); $("lab1").textContent = S.view === "over" ? "On top" : "First map"; $("lab2").textContent = S.view === "over" ? "Underneath" : "Second map"; $("split").value = S.split; $("fadelab").textContent = `Fade: ${S.split}% ${topLabel}`; for (const b of $("view").children) b.setAttribute("aria-pressed", b.dataset.v === S.view);
   for (const b of $("pass").children) b.setAttribute("aria-pressed", b.dataset.v === S.pass); for (const b of $("mode").children) b.setAttribute("aria-pressed", b.dataset.v === S.mode);
-  $("timebox").hidden = !(radarOn() || photoOn()); $("mode").hidden = !radarTime; $("time").hidden = $("play").hidden = radarTime && S.mode === "avg";
+  const showTime = !!(radarOn() || photoOn()), showSmooth = smoothOn();
+  $("timebox").hidden = !showTime; $("smoothbox").hidden = !showSmooth; $("times").hidden = !showTime && !showSmooth; $("times").classList.toggle("one", showTime !== showSmooth);
+  $("mode").hidden = !radarTime; $("time").hidden = $("play").hidden = radarTime && S.mode === "avg";
   $("time").max = list.length - 1; const at = radarTime ? S.time[S.pass] : S.photo; $("time").value = at; const d = list[at], sc = radarTime && F.scenes[IDX[S.pass][at]];
   $("timelab").textContent = radarTime && S.mode === "avg" ? `${standard(S.pass).length} ${PASS[S.pass].toLowerCase()} dates averaged, which removes most of the grain` : `${nice(d)}: ${rainBefore(d).toFixed(0)} mm of rain in the 3 days up to it${sc && sc.ur ? ". Urgent file, position corrected" : sc && sc.beta ? ". Beta processing" : ""}`;
   const key = id => { const L = LAYERS[id]; return (L.ramp ? `<div class="ramp" style="background:linear-gradient(90deg,${RAMP[L.ramp].map(c => `rgb(${c})`)})"></div>` : "") + `<div class="ends"><span>${L.ends[0]}${L.ramp ? ` (${num(L.lo, L.unit ? 0 : 1)})` : ""}</span><span>${L.ends[1]}${L.ramp ? ` (${num(L.hi, L.unit ? 0 : 1)}${L.unit && " " + L.unit})` : ""}</span></div>` + (id === "photo" ? `<div class="ends" style="margin-top:4px"><span>Photo: ${nice(F.vhr.date)}, WorldView-2. Image: Esri, ${esc(F.vhr.source)}. <a href="${OLDER}" style="color:#fff">See older photos</a></span></div>` : ""); };
@@ -284,7 +291,7 @@ function treeTest() {
   const A = places("affected"), H = places("healthy"), need = 5, host = $("test"); if (!F) return;
   const bar = (n, name, c) => `<div class="strip"><span>${name}</span><span class="track" style="background:var(--line)"><b style="display:block;height:100%;width:${Math.min(100, n / need * 100)}%;background:${c};border-radius:3px"></b></span><span>${n} of ${need}</span></div>`;
   if (A.length < need || H.length < need) { host.innerHTML = `<h3>The test needs more places</h3><div style="margin-top:14px">${bar(A.length, "Affected", "var(--soil)")}${bar(H.length, "Healthy", "#2c8a4b")}</div><p>A place is a tree or group at least 25 m from the next one, because closer trees fall in the same radar patch. Your two photographed trees are 9 m apart, so they count as one.</p><p>Ten of each gives a firmer answer. Choose healthy trees of the same kind and age, spread across the same area.</p>`; return; }
-  const metric = []; for (const pass in IDX) { const last = IDX[pass].slice(-4); metric.push([`Canopy now, ${PASS[pass].toLowerCase()} (dB)`, r => mean(r.rows.find(q => q.pass === pass && q.pol === "HV").own.slice(-last.length))], [`Canopy change, ${PASS[pass].toLowerCase()} (dB)`, r => r.rows.find(q => q.pass === pass && q.pol === "HV").change]); }
+  const metric = []; for (const pass in IDX) { const last = IDX[pass].slice(-4); metric.push([`Canopy now, ${PASS[pass].toLowerCase()} (dB)`, r => { const v = r.rows.find(q => q.pass === pass && q.pol === "HV").own.slice(-last.length).filter(x => x === x); return v.length ? mean(v) : NaN; }], [`Canopy change, ${PASS[pass].toLowerCase()} (dB)`, r => r.rows.find(q => q.pass === pass && q.pol === "HV").change]); }
   metric.push(["Greenness now", r => mean(r.green.own.slice(-3).filter(v => v === v))]);
   const look = p => study({ ...p, key: p.x + "," + p.y }), ra = A.map(look), rh = H.map(look), auc = (a, h) => { let s = 0; for (const x of a) for (const y of h) s += x < y ? 1 : x === y ? .5 : 0; return s / a.length / h.length; };
   const M = metric.map(([name, f]) => ({ name, a: ra.map(f), h: rh.map(f) })).filter(m => [...m.a, ...m.h].every(v => v === v && v != null)); for (const m of M) m.auc = auc(m.a, m.h);
@@ -312,8 +319,9 @@ function wire() {
   $("play").onclick = () => { if (timer) return stopPlay(); $("play").textContent = "Stop"; timer = setInterval(() => { const n = +$("time").max + 1; setTime(radarTime(), (+$("time").value + 1) % n); }, 900); };
   $("patch").onchange = e => { S.patch = +e.target.value; refresh(); }; $("alike").onchange = e => { S.alike = e.target.checked; redraw(); };
   $("spots").onclick = e => { const b = e.target.closest("[data-i]"); if (b) { S.active = +b.dataset.i; refresh(); } }; $("clear").onclick = () => { S.spots = []; S.active = 0; refresh(); };
-  const endDraw = () => { if (drawing && drawing.length > 2) { const p = drawing; drawing = null; addSpot({ x: mean(p.map(q => q[0])), y: mean(p.map(q => q[1])), pts: p }); } drawing = null; $("draw").textContent = "Draw a plot"; $("undoPt").hidden = true; $("read").textContent = "Scroll or pinch to zoom, drag to move, click to study a spot."; redraw(); };
-  $("draw").onclick = () => { if (drawing) return endDraw(); drawing = []; $("draw").textContent = "Finish plot"; $("undoPt").hidden = false; $("read").textContent = "Click each corner of the plot on the map, then choose Finish plot."; }; $("undoPt").onclick = () => { drawing?.pop(); redraw(); };
+  const endDraw = (cancel = false) => { if (!cancel && drawing && drawing.length > 2) { const p = drawing; drawing = null; addSpot({ x: mean(p.map(q => q[0])), y: mean(p.map(q => q[1])), pts: p }); } drawing = null; $("draw").textContent = "Draw a plot"; $("undoPt").hidden = true; $("read").textContent = "Scroll or pinch to zoom, drag to move, click to study a spot."; redraw(); };
+  $("draw").onclick = () => { if (drawing) return endDraw(); drawing = []; $("draw").textContent = "Finish plot"; $("undoPt").hidden = false; $("read").textContent = "Click each corner of the plot on the map, then choose Finish plot (or press Esc to cancel)."; }; $("undoPt").onclick = () => { drawing?.pop(); redraw(); };
+  addEventListener("keydown", e => { if (!drawing) return; if (e.key === "Escape") endDraw(true); else if (e.key === "Enter" && drawing.length > 2) endDraw(false); });
   $("verdict").onclick = e => { const s = S.spots[S.active], k = e.target.dataset.do; if (k === "remove") { S.spots.splice(S.active, 1); S.active = Math.max(0, S.spots.length - 1); refresh(); } if (k === "zoom") { S.zoom = 4; S.cx = s.x; S.cy = s.y; redraw(); $("panes").scrollIntoView({ block: "nearest" }); } if (k === "tree") { const [lat, lon] = toLL(s.x, s.y); location.hash = "trees"; setTimeout(() => editTree({ lat, lon }), 60); } };
   $("goto").onsubmit = e => { e.preventDefault(); const p = addLL($("ll").value, $("gotomsg")); if (p) { addSpot({ x: p.x, y: p.y }); $("ll").value = ""; } };
   /* Both maps share one centre and zoom, so every gesture on either moves both. */
@@ -341,7 +349,7 @@ function wire() {
       cross(e); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch) { if (fingers.size === 2) { const n = spread(); zoomAt(cv, S.zoom * n.d / pinch.d, pinch.x, pinch.y, n.x, n.y); pinch = n; } return; }
       if (down) { const dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved = Math.max(down.moved, Math.hypot(dx, dy)); if (down.moved > 5) { cv.setPointerCapture(e.pointerId); const k = cv.clientWidth * S.zoom / 1000; S.cx = down.cx - dx / k; S.cy = down.cy + dy / k; redraw(); } return; }
-      if (!drawing) { const [x, y] = at(e); if (inside(x, y)) $("read").innerHTML = describe(x, y); }
+      if (!drawing) { const [x, y] = at(e); if (inside(x, y)) $("read").innerHTML = describe(x, y, S.view === "side" && cv === $("cv2") ? S.layer2 : S.layer); }
     };
     cv.onpointerup = e => {
       if (lift(e)) return;
@@ -360,11 +368,13 @@ function wire() {
   $("panes").addEventListener("click", e => { const f = +e.target.dataset.z; if (!f) return; const s = S.spots[S.active]; if (S.zoom === 1 && f > 1 && s) { S.cx = s.x; S.cy = s.y; } S.zoom = Math.max(1, Math.min(16, S.zoom * f)); redraw(); });
   $("tf").onsubmit = async e => { e.preventDefault(); const p = addLL($("tll").value, $("tmsg")); if (!p) return; const t = { id: editing || newId(), lat: +p.lat.toFixed(7), lon: +p.lon.toFixed(7), state: $("tst").value, date: $("tdt").value || today(), note: $("tnt").value.trim().slice(0, 500) }; $("tsave").disabled = true; if (await guard(() => Trees.put(t))) { $("tmsg").textContent = editing ? "Changes saved." : "Tree saved."; $("tcancel").click(); } $("tsave").disabled = false; };
   $("tcancel").onclick = () => { editing = null; $("tll").value = $("tnt").value = $("tdt").value = ""; $("formtitle").textContent = "Add a tree"; $("tcancel").hidden = true; };
-  $("tlist").onclick = async e => { const b = e.target, find = id => Trees.list.find(t => t.id === id); if (b.id === "seed") { b.disabled = true; for (const [i, q] of [[12.76354, 77.380412], [12.763472, 77.38036]].entries()) await guard(() => Trees.put({ id: newId(), lat: q[0], lon: q[1], state: "affected", date: "2026-12-16", note: "Photo " + (i + 1) })); } if (b.dataset.see) { const t = find(b.dataset.see), [x, y] = toM(t.lat, t.lon); addSpot({ x, y, name: WORD[t.state].toLowerCase() + " tree" }); location.hash = "explore"; } if (b.dataset.edit) editTree(find(b.dataset.edit)); if (b.dataset.del) await guard(() => Trees.del(b.dataset.del)); };
+  $("tlist").onclick = async e => { const b = e.target.closest("button"); if (!b) return; const find = id => Trees.list.find(t => t.id === id); if (b.id === "seed") { b.disabled = true; for (const [i, q] of [[12.76354, 77.380412], [12.763472, 77.38036]].entries()) await guard(() => Trees.put({ id: newId(), lat: q[0], lon: q[1], state: "affected", date: "2026-12-16", note: "Photo " + (i + 1) })); } if (b.dataset.see) { const t = find(b.dataset.see), [x, y] = toM(t.lat, t.lon); addSpot({ x, y, name: WORD[t.state].toLowerCase() + " tree" }); location.hash = "explore"; } if (b.dataset.edit) editTree(find(b.dataset.edit)); if (b.dataset.del) await guard(() => Trees.del(b.dataset.del)); };
   $("tundo").onclick = async () => { const t = Trees.gone; if (t && await guard(() => Trees.put(t))) { Trees.gone = null; Trees.show(); } };
   $("tcopy").onclick = async () => { try { await navigator.clipboard.writeText(csv()); $("tmsg").textContent = "Copied. Paste it into a message or a spreadsheet."; } catch { $("tpaste").value = csv(); $("tpaste").closest("details").open = true; $("tmsg").textContent = "Copy was blocked, so the CSV is in the box below."; } };
-  $("timport").onclick = async () => { let ok = 0, bad = 0; for (const line of $("tpaste").value.split("\n")) { if (!/\d/.test(line)) continue; const p = line.split(","), lat = +p[0], lon = +p[1], w = (p[2] || "").trim().toLowerCase(), [x, y] = toM(lat, lon); if (!p[1] || !inside(x, y)) { bad++; continue; } const d = (p[3] || "").trim(); if (await guard(() => Trees.put({ id: newId(), lat, lon, state: WORD[w] ? w : "unsure", date: /^\d{4}-\d\d-\d\d$/.test(d) ? d : today(), note: p.slice(4).join(",").trim().replace(/^"|"$/g, "").replace(/""/g, '"').slice(0, 500) }))) ok++; } $("tmsg").textContent = `${ok} tree${ok === 1 ? "" : "s"} added${bad ? `, ${bad} skipped because the position is missing or outside the box` : ""}.`; if (ok) $("tpaste").value = ""; };
-  window.claude?.use?.("downloads").then(d => { if (d) { $("tdown").hidden = false; $("tdown").onclick = () => d.save({ filename: "farm-trees.csv", data: csv() }).catch(() => { $("tmsg").textContent = "The download was not saved."; }); } }).catch(() => { });
+  $("timport").onclick = async () => { let ok = 0, bad = 0; for (const line of $("tpaste").value.split("\n")) { if (!/\d/.test(line)) continue; const p = line.split(","), lat = +p[0], lon = +p[1], w = (p[2] || "").trim().toLowerCase(); if (!p[1] || !Number.isFinite(lat) || !Number.isFinite(lon)) { bad++; continue; } const [x, y] = toM(lat, lon); if (!inside(x, y, 3)) { bad++; continue; } const d = (p[3] || "").trim(); if (await guard(() => Trees.put({ id: newId(), lat, lon, state: WORD[w] ? w : "unsure", date: /^\d{4}-\d\d-\d\d$/.test(d) ? d : today(), note: p.slice(4).join(",").trim().replace(/^"|"$/g, "").replace(/""/g, '"').slice(0, 500) }))) ok++; } $("tmsg").textContent = `${ok} tree${ok === 1 ? "" : "s"} added${bad ? `, ${bad} skipped because the position is missing or outside the box` : ""}.`; if (ok) $("tpaste").value = ""; };
+  const downLocal = () => { const u = URL.createObjectURL(new Blob([csv()], { type: "text/csv;charset=utf-8" })), a = Object.assign(document.createElement("a"), { href: u, download: "farm-trees.csv" }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+  $("tdown").onclick = downLocal;
+  window.claude?.use?.("downloads").then(d => { if (d) $("tdown").onclick = () => d.save({ filename: "farm-trees.csv", data: csv() }).catch(() => { $("tmsg").textContent = "The download was not saved."; }); }).catch(() => { });
   let width = 0; const ro = new ResizeObserver(() => { const w = document.body.clientWidth; if (w === width) return; width = w; redraw(); charts(); if (!$("learn").hidden) learnCharts(); }); ro.observe(document.body); addEventListener("hashchange", route); document.fonts?.ready.then(redraw);
 }
 async function boot(saved) {

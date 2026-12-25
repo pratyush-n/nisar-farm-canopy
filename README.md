@@ -14,17 +14,18 @@ Every accuracy number below was measured on **areas the model never saw while le
 
 | Area averaged | Typical error (RMSE) | Differences explained (R²) | About how accurate |
 |---|---|---|---|
-| One 25 m patch | **2.69 m** | **0.68** | ~76% |
-| 250 m block | 1.21 m | 0.85 | ~85% |
-| 1 km block | 0.61 m | 0.91 | ~92% |
+| One 25 m patch | **2.61 m** | **0.70** | ~76% |
+| 250 m block | 1.19 m | 0.85 | ~89% |
+| 500 m block | 0.83 m | 0.91 | ~92% |
+| 1 km block | 0.60 m | 0.91 | ~94% |
 
-"About how accurate" is 100% minus the average error as a share of the average height (7.9 m).
+"About how accurate" is 100% minus the mean absolute error (MAE) as a share of the average height (7.9 m).
 
 The same hidden laser shots (about 21,000 recent ones) were used to score other methods:
 
 | Method | Typical height error |
 |---|---|
-| **This project** | **2.69 m** |
+| **This project** | **2.61 m** |
 | NISAR radar alone (+ year) | 3.35 m |
 | Meta / WRI global canopy height v2, refitted here | 3.57 m |
 | Meta / WRI global canopy height v2, as published | 4.20 m |
@@ -38,25 +39,25 @@ The GEDI laser is itself noisy: two shots at almost the same spot differ by abou
 
 | Area averaged | Typical error | R² | About how accurate |
 |---|---|---|---|
-| One 25 m patch | **9.9 t/ha** | **0.57** | ~63% |
-| 250 m block | 3.3 t/ha | 0.74 | ~78% |
-| 1 km block | 1.95 t/ha | 0.75 | ~87% |
+| One 25 m patch | **9.66 t/ha** | **0.59** | ~65% |
+| 250 m block | 3.23 t/ha | 0.75 | ~83% |
+| 1 km block | 1.95 t/ha | 0.75 | ~90% |
 
 ### Wood structure (GEDI L2B and L4C), one 25 m patch
 
 | What | R² on hidden areas |
 |---|---|
-| Structural complexity index (WSCI) | 0.70 |
-| Canopy layering (foliage height diversity) | 0.53 |
-| Canopy cover | 0.52 |
-| Leaf and wood area (PAI) | 0.42 |
-| Leaf area in 5 m layers: 0–5 / 5–10 / 10–15 / 15–20 / 20+ m | 0.31 / 0.36 / 0.45 / 0.55 / 0.43 |
+| Structural complexity index (WSCI) | 0.72 |
+| Canopy layering (foliage height diversity) | 0.55 |
+| Canopy cover | 0.54 |
+| Leaf and wood area (PAI) | 0.43 |
+| Leaf area in 5 m layers: 0–5 / 5–10 / 10–15 / 15–20 / 20+ m | 0.32 / 0.37 / 0.46 / 0.56 / 0.45 |
 
-### Tried, tested fairly, and left out
+### Tried, tested fairly, and left out (v2 baseline)
 
 | Extra data | Height error | Biomass error | Verdict |
 |---|---|---|---|
-| None (final model) | 2.691 m | 9.90 t/ha | |
+| None (v2 baseline) | 2.691 m | 9.90 t/ha | |
 | Planet monthly mosaics (4.8 m colour, 8 months) | 2.688 m | 9.86 t/ha | Too small to matter |
 | ICESat-2 ATL08 heights within 40–250 m | 2.705 m | 9.93 t/ha | No gain |
 | Planet + ICESat-2 | 2.688 m | 9.87 t/ha | Too small to matter |
@@ -68,13 +69,13 @@ Each extra was compared against a control refitted the same way without it. Deta
 ## What made the difference
 
 1. **A big laser dataset.** 1.7 million good GEDI shots over 196 × 168 km (2019–2026), not only the 160,000 inside the test square.
-2. **Sharper inputs.** Meta's 1 m canopy-height map as circles around each laser footprint, PALSAR-2 mosaics, Google's AlphaEarth embeddings, Copernicus DEM, Sentinel-2 seasons and NISAR GCOV and coherence.
+2. **Sharper multi-source inputs.** Meta's 1 m canopy-height maps (v2 and v1) as circles around each laser footprint, ETH 10 m canopy height and uncertainty, ESA CCI biomass maps, PALSAR-2 mosaics, Google's AlphaEarth embeddings (2025 and per-shot-year), Copernicus DEM, Sentinel-2 seasons and NISAR GCOV and coherence.
 3. **Fixing GEDI's position errors.** Each orbit was slid over the 1 m height map to find where the laser really pointed (typically 8 m off). This was done piece by piece along each orbit, and a shot's position never uses its own hidden group.
-4. **Teachers.** Separate models learned height, biomass, RH50, cover, PAI, layering and five leaf layers only from shots outside the test square. Their opinions are inputs to the final models.
+4. **Tree teachers and a two-eye neural network (`Canopy3`).** Separate LightGBM models and a multi-scale CNN (looking at 48 × 48 fine 1 m height patches, 9 × 9 wide 10 m embeddings/ETH patches, and terrain/PALSAR numbers with a learned footprint) learned height, biomass, RH50, cover, PAI, layering and leaf layers only from shots outside the test square. Their opinions are inputs to the final models.
 5. **Biomass for every shot.** NASA's own rule from echo shape (RH metrics) to biomass was learned where both are known (within 0.23 t/ha of NASA's values). That gives biomass labels for all 1.7 million shots.
-6. **Straightening.** A line fitted on the other groups removes part of the pull towards the middle: tall trees reading short and bare ground reading tall.
+6. **Out-of-fold blending and straightening.** Non-negative combinations of the v3 models, v2 models and the `Canopy3` CNN (plus a straightening line where it improves held-out RMSE) are fitted strictly on the other hidden groups, removing part of the pull towards the middle.
 
-Remaining known bias: trees over 15 m read about 2.8 m too short, and ground with almost no trees reads about 1.5 m too tall.
+Remaining known bias: trees over 15 m read about 2.6 m too short, and ground with almost no trees reads about 1.4 m too tall.
 
 ---
 
@@ -124,22 +125,23 @@ python website.py                                 # opens http://localhost:8642
 | `crowns.py`, `palms.py` | Single tree crowns from the 1 m height map and the photo; palm or broad-leaf test |
 | `canopy/net.py` | NASA search, login, and reading HDF5 files by byte ranges (no full downloads) |
 | `canopy/fetch_radar.py` … `canopy/learn.py`, `canopy/physics.py`, `canopy/network.py` | First version: 56 km square, radar physics (RVoG), trees and a small CNN |
-| `canopy/big.py` | The big dataset: GEDI L2A/L2B/L4A/L4C over 196 × 168 km, the 1 m CHM, AlphaEarth, PALSAR-2, position fix, features |
-| `canopy/learn2.py` | Biomass rule, teachers, final models per hidden group (plans: base, sharp, moved, teacher, friends) |
-| `canopy/maps2.py`, `canopy/final2.py` | Maps from the models; scores, likely ranges and straightening |
-| `canopy/net2.py` | A two-eye network (1 m and 10 m) with a learned footprint. Written, not yet trained |
+| `canopy/big.py` | The big dataset: GEDI L2A/L2B/L4A/L4C over 196 × 168 km, Meta 1 m CHM v2 & v1, ETH 10 m height, ESA CCI biomass, AlphaEarth (2025 & per-year), PALSAR-2, position fix, features |
+| `canopy/learn2.py`, `canopy/maps2.py`, `canopy/final2.py` | Version 2 pipeline: biomass rule, teachers, final models per hidden group, maps and scoring |
+| `canopy/net3.py` | Two-eye CNN (`Canopy3`, GPU): 48 × 48 fine 1 m CHM patches + 9 × 9 wide 10 m embeddings/ETH + terrain/PALSAR with a learned footprint, trained strictly outside the test square |
+| `canopy/learn3.py`, `canopy/maps3.py`, `canopy/final3.py` | Version 3 pipeline: new open inputs, network teacher opinions, final models, map generation, and out-of-fold ensemble blending + straightening |
+| `canopy/net2.py` | Earlier two-eye network prototype (superseded by `net3.py`) |
 | `canopy/planet.py`, `canopy/icesat.py` | The Planet and ICESat-2 tests |
-| `canopy/colab/` | Helper scripts to run everything on Google Colab (CLI) |
-| `tests/height_page.py` | Browser check of the website |
+| `canopy/colab/` | Helper scripts to run everything on Google Colab (CPU + GPU) |
+| `tests/height_page.py` | End-to-end Playwright browser and data check of the website |
 
 ## Rebuilding the models
 
-The trained LightGBM models were made on a temporary Colab machine and are **not** in the data folder; only their maps and hidden-test predictions are. To make them again (about 1.5–3 hours on a high-memory Colab CPU, with a NASA Earthdata login):
+The trained LightGBM and PyTorch models were made on temporary Colab machines and are **not** in the data folder; only their maps and hidden-test predictions are. To make them again (about 2–4 hours across a high-memory Colab CPU and GPU, with a NASA Earthdata login):
 
-1. Inputs, on Colab: `canopy/colab/prepare_all.sh`, then `big.py laser`, `chm`, `aef`, `palsar`.
+1. Inputs, on Colab: `canopy/colab/prepare_all.sh`, then `big.py laser`, `chm`, `chm1`, `eth`, `cci`, `aef`, `palsar`.
    - Alternatively, unpack `data/inputs/pack.tar` with `canopy/colab/unpack.py` for the radar and Sentinel-2 stack of the test square.
-2. Features and models: `canopy/colab/full.sh`. It runs `big.py local`, `big.py features moved`, `learn2.py bridge`, `formula`, the teachers and the final models.
-3. Maps: `canopy/colab/maps.sh`. Then, locally, `canopy/final2.py` and `export_canopy.py`.
+2. Version 3 features, CNN teacher and models: `canopy/colab/gpu3.sh` (for `net3.py cut` and `net3.py train`) alongside `canopy/colab/v3c.sh` (`big.py local`, `big.py features moved`, `big.py aefyear`, `learn3.py core`, `formula`, teachers and final models).
+3. Maps and website export: `maps3.py table` and `maps3.py draw`, then locally `canopy/final3.py blend` and `export_canopy.py`.
 
 Each step writes a `RESULT` line with its hidden-test score, so a rebuild can be checked against the numbers above.
 
@@ -158,7 +160,9 @@ Each step writes a `RESULT` line with its hidden-test score, so a rebuild can be
 |---|---|
 | NASA GEDI L2A, L2B, L4A, L4C; ICESat-2 ATL08; NISAR (NASA/ISRO), via NASA Earthdata | NASA data, free to use |
 | Copernicus Sentinel-2 and Copernicus DEM | ESA / Copernicus |
-| Meta & WRI global canopy height v2 | CC BY 4.0 |
+| Meta & WRI global canopy height v2 & v1 | CC BY 4.0 |
+| ETH global canopy height 2020 (Lang et al. 2023) | CC BY 4.0 |
+| ESA Climate Change Initiative (CCI) Biomass v6.0 | ESA CCI / CEDA open data |
 | Google AlphaEarth Foundations satellite embeddings | CC BY 4.0 |
 | JAXA ALOS-2 PALSAR-2 global mosaics | JAXA |
 | GLAD forest height 2019 (comparison only) | UMD GLAD |

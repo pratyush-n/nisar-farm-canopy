@@ -53,10 +53,11 @@ def far_enough(x, y, fold, test):
 
 def score(truth, guess):
     e = guess - truth
-    tall = truth > 15
+    tall, short = truth > 15, truth < 5
     return {"n": int(len(e)), "rmse": float(np.sqrt(np.mean(e ** 2))), "mae": float(np.abs(e).mean()), "bias": float(e.mean()),
             "r2": float(1 - np.mean(e ** 2) / truth.var()), "r": float(np.corrcoef(truth, guess)[0, 1]) if guess.std() > 0 else 0.0,
-            "tall_bias": float(e[tall].mean()), "short_bias": float(e[truth < 5].mean())}
+            "tall_bias": float(e[tall].mean()) if tall.any() else None,
+            "short_bias": float(e[short].mean()) if short.any() else None}
 
 
 class Calibrated:
